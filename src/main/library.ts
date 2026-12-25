@@ -229,6 +229,36 @@ export function addTitleFromDetails(db: DatabaseSync, details: MediaDetailsBase,
   })
 }
 
+/** تحديث ميتاداتا عمل موجود من AniList (بدون لمس المصادر أو التقدم). */
+export function updateTitleFromDetails(db: DatabaseSync, titleId: number, details: MediaDetailsBase): void {
+  withTransaction(db, () => {
+    db.prepare(
+      `UPDATE titles SET
+         kind = ?, title_romaji = ?, title_english = ?, title_native = ?, cover_url = ?, banner_url = ?,
+         description = ?, format = ?, status = ?, total_units = ?, start_year = ?, genres_json = ?, score = ?, raw_json = ?
+       WHERE id = ?`,
+    ).run(
+      details.kind,
+      details.titleRomaji,
+      details.titleEnglish,
+      details.titleNative,
+      details.coverUrl,
+      details.bannerUrl,
+      details.description,
+      details.format,
+      details.status,
+      details.totalUnits,
+      details.year,
+      JSON.stringify(details.genres),
+      details.score,
+      JSON.stringify(details),
+      titleId,
+    )
+    db.prepare('DELETE FROM title_relations WHERE title_id = ?').run(titleId)
+    insertRelations(db, titleId, details.relations)
+  })
+}
+
 export function addSource(db: DatabaseSync, titleId: number, source: SourceInput): number {
   return withTransaction(db, () => {
     const title = db.prepare('SELECT id FROM titles WHERE id = ?').get(titleId)

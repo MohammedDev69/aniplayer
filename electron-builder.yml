@@ -1,0 +1,39 @@
+appId: com.aniplayer.app
+productName: AniPlayer
+copyright: Copyright © 2026 AniPlayer
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+asar: true
+extraResources:
+  - from: vendor/mpv
+    to: mpv
+    filter:
+      - mpv.exe
+      - mpv.com
+      - d3dcompiler_43.dll
+  - from: build/icon.png
+    to: icon.png
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: AniPlayer-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: AniPlayer
+  uninstallDisplayName: AniPlayer ${version}
+  deleteAppDataOnUninstall: false
+# إعداد نشر عام (غير مستخدم فعلياً مع --publish never) لتفادي خطأ electron-builder عند غياب repository/publish
+publish:
+  - provider: generic
+    url: https://updates.aniplayer.invalid/

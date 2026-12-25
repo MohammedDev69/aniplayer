@@ -293,12 +293,16 @@ export class ReaderManager {
       this.win.focus()
       return this.win
     }
+    const iconCandidate = app.isPackaged
+      ? join(process.resourcesPath, 'icon.png')
+      : join(app.getAppPath(), 'build', 'icon.png')
     const win = new BrowserWindow({
       width: 1180,
       height: 840,
       minWidth: 820,
       minHeight: 560,
       frame: false,
+      icon: existsSync(iconCandidate) ? iconCandidate : undefined,
       backgroundColor: '#0a0912',
       title: 'AniPlayer — القارئ',
       autoHideMenuBar: true,

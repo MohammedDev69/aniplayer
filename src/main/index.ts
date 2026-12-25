@@ -1,8 +1,10 @@
 import { app, BrowserWindow, dialog, protocol, shell } from 'electron'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { openDatabase } from './db'
 import { broadcastDataChanged, registerIpc } from './ipc'
+import { rescanAll } from './library'
 import { PlayerManager } from './player'
 import { READER_SCHEME, ReaderManager } from './reader'
 
@@ -16,6 +18,13 @@ let mainWindow: BrowserWindow | null = null
 let player: PlayerManager | null = null
 let reader: ReaderManager | null = null
 
+function appIconPath(): string | undefined {
+  const candidate = app.isPackaged
+    ? join(process.resourcesPath, 'icon.png')
+    : join(app.getAppPath(), 'build', 'icon.png')
+  return existsSync(candidate) ? candidate : undefined
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -23,6 +32,7 @@ function createWindow(): void {
     minWidth: 1024,
     minHeight: 660,
     title: 'AniPlayer',
+    icon: appIconPath(),
     backgroundColor: '#0a0912',
     autoHideMenuBar: true,
     webPreferences: {
@@ -38,6 +48,19 @@ function createWindow(): void {
     // إغلاق النافذة الرئيسية ينهي جلسة المشغل والقارئ أيضاً
     player?.closeWindow()
     reader?.closeWindow()
+  })
+
+  // إعادة فحص تلقائية عند فتح البرنامج (تكتشف الملفات المضافة/المحذوفة أثناء إغلاقه) دون تأخير الواجهة
+  mainWindow.webContents.once('did-finish-load', () => {
+    setTimeout(() => {
+      if (!db) return
+      try {
+        rescanAll(db)
+        broadcastDataChanged()
+      } catch (error) {
+        console.error('auto rescan failed', error)
+      }
+    }, 900)
   })
 
   // لا نوافذ جديدة داخل التطبيق: الروابط الخارجية تفتح في المتصفح.

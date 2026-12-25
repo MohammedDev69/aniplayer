@@ -65,6 +65,10 @@ const api: Api = {
   readerWindowAction: (action) => {
     ipcRenderer.invoke('reader:window', action).catch((error: unknown) => console.error(error))
   },
+
+  refreshMetadata: () => ipcRenderer.invoke('library:refresh-metadata'),
+  exportBackup: () => ipcRenderer.invoke('backup:export'),
+  importBackup: () => ipcRenderer.invoke('backup:import'),
 }
 
 contextBridge.exposeInMainWorld('api', api)

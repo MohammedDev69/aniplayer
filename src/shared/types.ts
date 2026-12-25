@@ -387,6 +387,33 @@ export type ReaderCommand =
 
 export type ReaderWindowAction = 'minimize' | 'close' | 'toggle-fullscreen'
 
+// ===== Maintenance =====
+
+export interface RefreshResult {
+  total: number
+  updated: number
+  failed: number
+}
+
+export interface BackupCounts {
+  titles: number
+  sources: number
+  files: number
+  progress: number
+}
+
+export interface BackupExportResult {
+  saved: boolean
+  path?: string
+  counts?: BackupCounts
+}
+
+export interface BackupImportResult {
+  imported: boolean
+  counts?: BackupCounts
+  error?: string
+}
+
 // ===== IPC API =====
 
 export interface Api {
@@ -430,4 +457,8 @@ export interface Api {
   onReaderEvent(callback: (state: ReaderState) => void): () => void
   sendReaderCommand(command: ReaderCommand): void
   readerWindowAction(action: ReaderWindowAction): void
+
+  refreshMetadata(): Promise<RefreshResult>
+  exportBackup(): Promise<BackupExportResult>
+  importBackup(): Promise<BackupImportResult>
 }

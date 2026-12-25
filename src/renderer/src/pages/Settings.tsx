@@ -1,12 +1,11 @@
-import { CircleAlert, CircleCheck, Info, MonitorPlay, Settings as SettingsIcon } from 'lucide-react'
+import { Archive, CircleAlert, CircleCheck, Download, Info, MonitorPlay, RefreshCw, Settings as SettingsIcon, Upload } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { AppInfo, MpvStatus } from '../../../shared/types'
 import { errorMessage } from '../lib/format'
 
 const UPCOMING = [
   'تخطي النهاية (Outro)',
-  'نسخ احتياطي واستيراد المكتبة',
-  'ربط حساب AniList لمزامنة قائمة المشاهدة',
+  'مزامنة قائمة المشاهدة مع AniList (تتطلب تسجيل OAuth)',
 ]
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -22,6 +21,63 @@ export function SettingsPage({ info }: { info: AppInfo | null }) {
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [libBusy, setLibBusy] = useState<'refresh' | 'export' | 'import' | null>(null)
+  const [libMessage, setLibMessage] = useState<string | null>(null)
+  const [libError, setLibError] = useState<string | null>(null)
+
+  async function runRefresh(): Promise<void> {
+    setLibBusy('refresh')
+    setLibMessage(null)
+    setLibError(null)
+    try {
+      const res = await window.api.refreshMetadata()
+      setLibMessage(
+        res.total === 0
+          ? 'المكتبة فارغة — لا يوجد ما يُحدَّث.'
+          : `تم تحديث بيانات ${res.updated} من ${res.total} عمل${res.failed > 0 ? ` (فشل ${res.failed})` : ''}.`,
+      )
+    } catch (err) {
+      setLibError(errorMessage(err))
+    } finally {
+      setLibBusy(null)
+    }
+  }
+
+  async function runExport(): Promise<void> {
+    setLibBusy('export')
+    setLibMessage(null)
+    setLibError(null)
+    try {
+      const res = await window.api.exportBackup()
+      if (res.saved) {
+        setLibMessage(`تم حفظ النسخة الاحتياطية (${res.counts?.titles ?? 0} عمل) في: ${res.path ?? ''}`)
+      }
+    } catch (err) {
+      setLibError(errorMessage(err))
+    } finally {
+      setLibBusy(null)
+    }
+  }
+
+  async function runImport(): Promise<void> {
+    setLibBusy('import')
+    setLibMessage(null)
+    setLibError(null)
+    try {
+      const res = await window.api.importBackup()
+      if (res.imported) {
+        setLibMessage(
+          `تم استيراد المكتبة: ${res.counts?.titles ?? 0} عمل، ${res.counts?.sources ?? 0} مصدر، ${res.counts?.progress ?? 0} سجل تقدم.`,
+        )
+      } else if (res.error) {
+        setLibError(res.error)
+      }
+    } catch (err) {
+      setLibError(errorMessage(err))
+    } finally {
+      setLibBusy(null)
+    }
+  }
 
   const refresh = useCallback(async () => {
     try {
@@ -135,6 +191,62 @@ export function SettingsPage({ info }: { info: AppInfo | null }) {
           {message && <p className="mt-2 text-xs font-semibold text-emerald-300">{message}</p>}
           {error && <p className="mt-2 text-xs font-semibold text-red-300">{error}</p>}
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-surface p-6">
+        <div className="flex items-center gap-2">
+          <Archive size={17} className="text-brand-2" />
+          <h2 className="font-bold">المكتبة والنسخ الاحتياطي</h2>
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-muted">
+          تُفحص المكتبة تلقائياً عند كل تشغيل. هنا يمكنك تحديث ميتاداتا الأعمال من AniList، أو حفظ/استعادة نسخة من
+          المكتبة (الأعمال، المصادر، التقدم، العلامات، التفضيلات، الإعدادات) — ملفات الوسائط نفسها لا تُنسخ.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            data-testid="refresh-metadata"
+            disabled={libBusy !== null}
+            onClick={() => void runRefresh()}
+            className="btn btn-secondary"
+          >
+            <RefreshCw size={15} className={libBusy === 'refresh' ? 'animate-spin' : ''} />
+            {libBusy === 'refresh' ? 'جارٍ التحديث...' : 'تحديث البيانات من AniList'}
+          </button>
+          <button
+            type="button"
+            data-testid="export-backup"
+            disabled={libBusy !== null}
+            onClick={() => void runExport()}
+            className="btn btn-secondary"
+          >
+            <Download size={15} />
+            تصدير نسخة احتياطية
+          </button>
+          <button
+            type="button"
+            data-testid="import-backup"
+            disabled={libBusy !== null}
+            onClick={() => void runImport()}
+            className="btn btn-secondary"
+          >
+            <Upload size={15} />
+            استيراد نسخة احتياطية
+          </button>
+        </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted">
+          الاستيراد يستبدل المكتبة الحالية بالكامل بعد تأكيد، ثم يعيد فحص الملفات.
+        </p>
+        {libMessage && (
+          <p data-testid="library-message" className="mt-3 break-all text-xs font-semibold text-emerald-300">
+            {libMessage}
+          </p>
+        )}
+        {libError && (
+          <p data-testid="library-error" className="mt-3 text-xs font-semibold text-red-300">
+            {libError}
+          </p>
+        )}
       </section>
 
       <section className="rounded-2xl border border-border bg-surface p-6">

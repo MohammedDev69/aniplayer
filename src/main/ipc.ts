@@ -1,21 +1,26 @@
 import { BrowserWindow, app, dialog, ipcMain } from 'electron'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { compilePattern } from '../shared/pattern'
 import type {
   AppInfo,
+  BackupExportResult,
+  BackupImportResult,
   MediaDetails,
   MediaDetailsBase,
   MediaKind,
   PlayerCommand,
   PreviewInput,
   ReaderCommand,
+  RefreshResult,
   RelationBase,
   RelationInfo,
   SearchResult,
   SourceInput,
 } from '../shared/types'
 import { fetchAnilistDetails, searchAnilist } from './anilist'
+import { exportLibraryData, importLibraryData, validateBackup } from './backup'
 import { getSetting, getStats, setSetting } from './db'
 import {
   addSource,
@@ -30,6 +35,7 @@ import {
   rescanTitle,
   setWatched,
   updateSource,
+  updateTitleFromDetails,
 } from './library'
 import type { PlayerManager } from './player'
 import type { ReaderManager } from './reader'
@@ -379,5 +385,98 @@ export function registerIpc(
       fail('إجراء نافذة غير صالح.')
     }
     reader.windowAction(rawAction)
+  })
+
+  // ===== الصيانة: النسخ الاحتياطي وتحديث الميتاداتا =====
+
+  ipcMain.handle('backup:export', async (): Promise<BackupExportResult> => {
+    const owner = BrowserWindow.getFocusedWindow()
+    const options: Electron.SaveDialogOptions = {
+      title: 'تصدير نسخة احتياطية',
+      defaultPath: `aniplayer-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      filters: [{ name: 'AniPlayer Backup', extensions: ['json'] }],
+    }
+    const result = owner ? await dialog.showSaveDialog(owner, options) : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) return { saved: false }
+    try {
+      const data = exportLibraryData(getDb())
+      writeFileSync(result.filePath, JSON.stringify(data, null, 1), 'utf8')
+      return {
+        saved: true,
+        path: result.filePath,
+        counts: {
+          titles: data.tables.titles.length,
+          sources: data.tables.sources.length,
+          files: data.tables.files.length,
+          progress: data.tables.progress.length,
+        },
+      }
+    } catch (error) {
+      fail(`تعذّر حفظ النسخة الاحتياطية: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  })
+
+  ipcMain.handle('backup:import', async (): Promise<BackupImportResult> => {
+    const owner = BrowserWindow.getFocusedWindow()
+    const openOptions: Electron.OpenDialogOptions = {
+      title: 'استيراد نسخة احتياطية',
+      properties: ['openFile'],
+      filters: [{ name: 'AniPlayer Backup', extensions: ['json'] }],
+    }
+    const picked = owner ? await dialog.showOpenDialog(owner, openOptions) : await dialog.showOpenDialog(openOptions)
+    if (picked.canceled || !picked.filePaths[0]) return { imported: false }
+    try {
+      const raw: unknown = JSON.parse(readFileSync(picked.filePaths[0], 'utf8'))
+      const backup = validateBackup(raw)
+      const messageOptions: Electron.MessageBoxOptions = {
+        type: 'warning',
+        title: 'استيراد نسخة احتياطية',
+        message: 'استبدال المكتبة الحالية؟',
+        detail: `ستُستبدل مكتبتك الحالية (الأعمال والمصادر والتقدم والإعدادات) بمحتوى النسخة: ${backup.tables.titles.length} عمل. ملفات الوسائط على القرص لن تُلمس.`,
+        buttons: ['استبدال المكتبة', 'إلغاء'],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+      }
+      const confirm = owner
+        ? await dialog.showMessageBox(owner, messageOptions)
+        : await dialog.showMessageBox(messageOptions)
+      if (confirm.response !== 0) return { imported: false }
+      const db = getDb()
+      const counts = importLibraryData(db, backup)
+      try {
+        rescanAll(db)
+      } catch {
+        // ملفات مفقودة أو مجلدات غير متاحة — تبقى الحالة كما استوردت
+      }
+      broadcastDataChanged()
+      return { imported: true, counts }
+    } catch (error) {
+      return { imported: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+
+  ipcMain.handle('library:refresh-metadata', async (): Promise<RefreshResult> => {
+    const db = getDb()
+    const rows = db.prepare('SELECT id, anilist_id, kind FROM titles ORDER BY id').all() as unknown as {
+      id: number
+      anilist_id: number
+      kind: MediaKind
+    }[]
+    let updated = 0
+    let failed = 0
+    for (const row of rows) {
+      try {
+        const details = await fetchAnilistDetails(row.anilist_id, row.kind)
+        detailsCache.set(`${row.kind}:${row.anilist_id}`, details)
+        updateTitleFromDetails(db, row.id, details)
+        updated += 1
+      } catch {
+        failed += 1
+      }
+      if (rows.length > 1) await new Promise((resolveDelay) => setTimeout(resolveDelay, 350))
+    }
+    if (updated > 0) broadcastDataChanged()
+    return { total: rows.length, updated, failed }
   })
 }
