@@ -293,4 +293,29 @@ check('لم يُطرح بعد', () => {
   assert.equal(r.counts.missing, 0)
 })
 
+// ===== اكتشاف أنماط المانجا =====
+
+check('اكتشاف نمط المانجا Ch مع بادئة مشتركة', () => {
+  assert.equal(autoDetectPattern(['Demo Manga Ch 01.cbz', 'Demo Manga Ch 02.cbz'], 'manga'), 'Demo Manga Ch {n}')
+})
+
+check('اكتشاف Chapter و Ch. و c{n} للمانجا', () => {
+  assert.equal(autoDetectPattern(['Chapter 01.zip', 'Chapter 02.zip'], 'manga'), 'Chapter {n}')
+  assert.equal(autoDetectPattern(['Ch. 01.cbz', 'Ch. 02.cbz'], 'manga'), 'Ch. {n}')
+  assert.equal(autoDetectPattern(['c001.cbz', 'c002.cbz'], 'manga'), 'c{n}')
+})
+
+check('أنماط المانجا لا تكسر أنماط الأنمي', () => {
+  assert.equal(autoDetectPattern(['EP 01.mp4', 'EP 02.mp4'], 'anime'), 'EP {n}')
+  assert.equal(autoDetectPattern(['Demo Manga Ch 01.cbz', 'Demo Manga Ch 02.cbz'], 'anime'), '{n}')
+  assert.equal(autoDetectPattern(['Demo Show - 01.mkv', 'Demo Show - 02.mkv'], 'manga'), ' - {n}')
+})
+
+check('قراءة رقم الفصل من مجلدات الصور وأنماط المانجا', () => {
+  assert.deepEqual(parseEpisodeFromStem('Demo Manga Ch 02', compilePattern('Demo Manga Ch {n}')), { number: 2, numberTo: 2 })
+  assert.deepEqual(parseEpisodeFromStem('c012', compilePattern('c{n}')), { number: 12, numberTo: 12 })
+  assert.equal(parseEpisodeFromStem('Demo Manga Chapter 02', compilePattern('Ch {n}')), null) // Ch داخل Chapter لا يطابق
+  assert.deepEqual(parseEpisodeFromStem('Demo Manga Chapter 02', compilePattern('Chapter {n}')), { number: 2, numberTo: 2 })
+})
+
 console.log(`✓ self-check: ${passed} حالة ناجحة`)

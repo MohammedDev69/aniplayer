@@ -257,7 +257,8 @@ export interface PreviewResult {
 
 export interface PreviewInput {
   folderPath: string
-  /** غير موجود = اكتشاف تلقائي؛ فارغ = وضع الأفلام */
+  kind?: MediaKind
+  /** غير موجود = اكتشاف تلقائي؛ فارغ = وحدة واحدة (فيلم/فصل مفرد) */
   pattern?: string
   numberOffset?: number
 }
@@ -335,6 +336,57 @@ export interface MpvStatus {
   source: 'setting' | 'env' | 'bundled' | 'path' | null
 }
 
+// ===== Reader (المانجا) =====
+
+export interface ReaderChapterRef {
+  number: number
+  status: EpisodeStatus
+  finished: boolean
+  /** آخر صفحة محفوظة (0-based) أو 0 إن لم يبدأ */
+  page: number
+  /** إجمالي الصفحات إن كان معروفاً من تقدم محفوظ */
+  pageCount: number | null
+  current: boolean
+}
+
+export type ReaderStatus = 'starting' | 'loading' | 'ready' | 'error'
+export type ReaderErrorCode = 'cbr-unsupported' | 'no-images' | 'archive-failed' | 'folder-failed' | 'no-file'
+
+export interface ReaderState {
+  seq: number
+  active: boolean
+  status: ReaderStatus
+  sessionId: string
+  titleId: number | null
+  kind: MediaKind
+  titleName: string
+  number: number | null
+  chapterName: string | null
+  page: number
+  pageCount: number
+  double: boolean
+  direction: 'rtl' | 'ltr'
+  chapters: ReaderChapterRef[]
+  nextChapter: number | null
+  prevChapter: number | null
+  atEnd: boolean
+  finished: boolean
+  error: string | null
+  errorCode: ReaderErrorCode | null
+}
+
+export type ReaderCommand =
+  | { type: 'next-page' }
+  | { type: 'prev-page' }
+  | { type: 'go-to-page'; page: number }
+  | { type: 'next-chapter' }
+  | { type: 'prev-chapter' }
+  | { type: 'play-chapter'; number: number }
+  | { type: 'set-double'; double: boolean }
+  | { type: 'set-direction'; direction: 'rtl' | 'ltr' }
+
+export type ReaderWindowAction = 'minimize' | 'close' | 'toggle-fullscreen'
+
 // ===== IPC API =====
 
 export interface Api {
@@ -372,4 +424,10 @@ export interface Api {
   setProgress(titleId: number, number: number, watched: boolean): Promise<void>
   getContinueWatching(): Promise<ContinueItem[]>
   onDataChanged(callback: () => void): () => void
+
+  startReader(titleId: number, number: number): Promise<void>
+  getReaderState(): Promise<ReaderState | null>
+  onReaderEvent(callback: (state: ReaderState) => void): () => void
+  sendReaderCommand(command: ReaderCommand): void
+  readerWindowAction(action: ReaderWindowAction): void
 }

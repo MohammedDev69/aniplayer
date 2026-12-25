@@ -16,6 +16,7 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
           player: resolve(__dirname, 'src/renderer/player.html'),
+          reader: resolve(__dirname, 'src/renderer/reader.html'),
         },
       },
     },

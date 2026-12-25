@@ -208,8 +208,15 @@ export function AddTitleModal({
               <p className="mb-4 mt-1 text-xs leading-relaxed text-muted">
                 اختر المجلد الذي يحتوي على ملفات {unitPlural(details.kind)} على جهازك، وسيُقترح نمط التسمية
                 تلقائياً مع معاينة فورية.
+                {details.kind === 'manga' && (
+                  <>
+                    {' '}
+                    الصيغ المدعومة للقراءة: ملفات CBZ وZIP ومجلدات الصور (صيغة CBR غير مدعومة حالياً).
+                  </>
+                )}
               </p>
               <SourceForm
+                kind={details.kind}
                 submitLabel="إضافة إلى المكتبة"
                 autoEndHint={details.totalUnits ? `تلقائي (${details.totalUnits})` : 'تلقائي'}
                 onSubmit={async (source) => {

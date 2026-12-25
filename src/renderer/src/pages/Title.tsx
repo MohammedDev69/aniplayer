@@ -142,7 +142,8 @@ export function TitlePage({
   async function handlePlay(number: number) {
     setActionError(null)
     try {
-      await window.api.startPlayer(titleId, number)
+      if (detail?.kind === 'manga') await window.api.startReader(titleId, number)
+      else await window.api.startPlayer(titleId, number)
     } catch (err) {
       setActionError(errorMessage(err))
     }
@@ -535,7 +536,7 @@ export function TitlePage({
           <span className="chip border-brand/30 text-brand-2">متاح {detail.counts.available}</span>
           {watchedCount > 0 && (
             <span className="chip border-emerald-400/30 text-emerald-300">
-              <CircleCheck size={13} /> مُشاهدة {watchedCount}
+              <CircleCheck size={13} /> {detail.kind === 'manga' ? 'مقروءة' : 'مُشاهدة'} {watchedCount}
             </span>
           )}
           {detail.counts.missing > 0 && (
@@ -550,7 +551,8 @@ export function TitlePage({
           )}
         </div>
         <p className="mt-2 text-[11px] leading-relaxed text-muted">
-          اضغط على أي {unitWord} متاحة للتشغيل عبر المشغل، أو استخدم زر ✓ لتعليمها كمُشاهدة يدوياً.
+          اضغط على أي {unitWord} متاحة {detail.kind === 'manga' ? 'لقراءتها في القارئ' : 'للتشغيل عبر المشغل'}، أو
+          استخدم زر ✓ لتعليمها {detail.kind === 'manga' ? 'كمقروءة' : 'كمُشاهدة'} يدوياً.
           {detail.marks.introStart !== null && detail.marks.introEnd !== null && (
             <span data-testid="marks-info" className="ms-1 font-semibold text-brand-2/90">
               • المقدمة محددة: {formatTime(detail.marks.introStart)} – {formatTime(detail.marks.introEnd)}
@@ -589,8 +591,8 @@ export function TitlePage({
                       onClick={() => void handlePlay(episode.number)}
                       title={
                         fileNames.length > 0
-                          ? `${unitWord} ${formatNumber(episode.number)} — تشغيل\n${fileNames.join('\n')}`
-                          : `${unitWord} ${formatNumber(episode.number)} — تشغيل`
+                          ? `${unitWord} ${formatNumber(episode.number)} — ${detail.kind === 'manga' ? 'قراءة' : 'تشغيل'}\n${fileNames.join('\n')}`
+                          : `${unitWord} ${formatNumber(episode.number)} — ${detail.kind === 'manga' ? 'قراءة' : 'تشغيل'}`
                       }
                       className={
                         'relative flex h-[68px] w-full flex-col items-center justify-center overflow-hidden rounded-xl border transition-colors ' +
@@ -605,7 +607,13 @@ export function TitlePage({
                           'mt-0.5 text-[10px] font-semibold ' + (finished ? 'text-emerald-300' : 'text-brand-2')
                         }
                       >
-                        {finished ? 'مُشاهدة' : fraction > 0 ? 'متابعة' : 'متاح'}
+                        {finished
+                          ? detail.kind === 'manga'
+                            ? 'مقروء'
+                            : 'مُشاهدة'
+                          : fraction > 0
+                            ? 'متابعة'
+                            : 'متاح'}
                       </span>
                       {fraction > 0 && (
                         <span className="absolute inset-x-2 bottom-1.5 h-1 overflow-hidden rounded-full bg-white/15">
@@ -618,8 +626,24 @@ export function TitlePage({
                     </button>
                     <button
                       type="button"
-                      aria-label={finished ? 'إلغاء تعليم المشاهدة' : 'تعليم كمُشاهدة'}
-                      title={finished ? 'إلغاء تعليم المشاهدة' : 'تعليم كمُشاهدة'}
+                      aria-label={
+                        detail.kind === 'manga'
+                          ? finished
+                            ? 'إلغاء تعليم كمقروء'
+                            : 'تعليم كمقروء'
+                          : finished
+                            ? 'إلغاء تعليم المشاهدة'
+                            : 'تعليم كمُشاهدة'
+                      }
+                      title={
+                        detail.kind === 'manga'
+                          ? finished
+                            ? 'إلغاء تعليم كمقروء'
+                            : 'تعليم كمقروء'
+                          : finished
+                            ? 'إلغاء تعليم المشاهدة'
+                            : 'تعليم كمُشاهدة'
+                      }
                       onClick={() => void handleToggleWatched(episode.number, !finished)}
                       className={
                         'absolute -start-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full border transition-all ' +
@@ -702,6 +726,7 @@ export function TitlePage({
         >
           {sourceModal.mode === 'add' ? (
             <SourceForm
+              kind={detail.kind}
               submitLabel="إضافة المصدر"
               autoEndHint={detail.totalUnits ? `تلقائي (${detail.totalUnits})` : 'تلقائي'}
               onCancel={() => setSourceModal(null)}
@@ -714,6 +739,7 @@ export function TitlePage({
             />
           ) : (
             <SourceForm
+              kind={detail.kind}
               initialFolder={sourceModal.source.folderPath}
               lockFolder
               initial={{

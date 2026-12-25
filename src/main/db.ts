@@ -137,7 +137,12 @@ export function getStats(db: DatabaseSync): LibraryStats {
     anime: count("SELECT COUNT(*) AS n FROM titles WHERE kind = 'anime'"),
     manga: count("SELECT COUNT(*) AS n FROM titles WHERE kind = 'manga'"),
     files: count('SELECT COUNT(*) AS n FROM files'),
-    inProgress: count('SELECT COUNT(*) AS n FROM progress WHERE finished_at IS NULL AND position_sec > 5'),
+    inProgress: count(
+      `SELECT COUNT(*) AS n FROM progress p JOIN titles t ON t.id = p.title_id
+       WHERE p.finished_at IS NULL AND (
+         (t.kind = 'anime' AND p.position_sec > 5) OR (t.kind = 'manga' AND p.position_sec > 0)
+       )`,
+    ),
     completed: count('SELECT COUNT(*) AS n FROM progress WHERE finished_at IS NOT NULL'),
   }
 }

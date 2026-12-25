@@ -1,13 +1,20 @@
-import { app, BrowserWindow, dialog, shell } from 'electron'
+import { app, BrowserWindow, dialog, protocol, shell } from 'electron'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { openDatabase } from './db'
 import { broadcastDataChanged, registerIpc } from './ipc'
 import { PlayerManager } from './player'
+import { READER_SCHEME, ReaderManager } from './reader'
+
+// يجب تسجيل المخططات المخصّصة قبل جهوزية التطبيق
+protocol.registerSchemesAsPrivileged([
+  { scheme: READER_SCHEME, privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } },
+])
 
 let db: DatabaseSync | null = null
 let mainWindow: BrowserWindow | null = null
 let player: PlayerManager | null = null
+let reader: ReaderManager | null = null
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
@@ -28,8 +35,9 @@ function createWindow(): void {
 
   mainWindow.on('closed', () => {
     mainWindow = null
-    // إغلاق النافذة الرئيسية ينهي جلسة المشغل أيضاً
+    // إغلاق النافذة الرئيسية ينهي جلسة المشغل والقارئ أيضاً
     player?.closeWindow()
+    reader?.closeWindow()
   })
 
   // لا نوافذ جديدة داخل التطبيق: الروابط الخارجية تفتح في المتصفح.
@@ -55,7 +63,8 @@ async function start(): Promise<void> {
   const dbPath = process.env['ANIPLAYER_DB_PATH'] || join(app.getPath('userData'), 'aniplayer.db')
   db = openDatabase(dbPath)
   player = new PlayerManager(() => db!, broadcastDataChanged)
-  registerIpc(() => db!, dbPath, player)
+  reader = new ReaderManager(() => db!, broadcastDataChanged)
+  registerIpc(() => db!, dbPath, player, reader)
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -84,6 +93,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('will-quit', () => {
+    reader?.dispose()
     player?.dispose()
     db?.close()
     db = null

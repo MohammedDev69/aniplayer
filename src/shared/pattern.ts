@@ -4,6 +4,8 @@
  * النمط الفارغ = وضع الأفلام (كل ملف = الحلقة 1).
  */
 
+import type { MediaKind } from './types'
+
 export interface CompiledPattern {
   regex: RegExp | null
   error: string | null
@@ -28,6 +30,31 @@ const GENERIC_CANDIDATES = [
   ' - {n}',
   '{n}',
 ]
+
+const MANGA_CANDIDATES = [
+  'Chapter {n}',
+  'Ch. {n}',
+  'Ch {n}',
+  'الفصل {n}',
+  'فصل {n}',
+  'c{n}',
+  ' - {n}',
+  '{n}',
+]
+
+/** أنماط ذات علامة قبل الرقم: تُشتق منها بادئة مشتركة لنمط أدق. */
+const PREFIX_DERIVABLE = new Set([
+  'EP {n}',
+  'Episode {n}',
+  'الحلقة {n}',
+  'حلقة {n}',
+  'Chapter {n}',
+  'Ch. {n}',
+  'Ch {n}',
+  'الفصل {n}',
+  'فصل {n}',
+  'c{n}',
+])
 
 function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -145,14 +172,18 @@ export function parseEpisodeFromStem(stem: string, compiled: CompiledPattern): P
   return { number, numberTo }
 }
 
-/** يحاول اكتشاف أفضل نمط من أسماء ملفات مجلد. null = لم يتعرف، '' = وضع الأفلام. */
-export function autoDetectPattern(fileNames: string[]): string | null {
-  const stems = fileNames.map(stripExtension).filter((s) => s.length > 0)
-  if (stems.length === 0) return null
+/** اكتشاف النمط من أسماء ملفات كاملة (يُحذف الامتداد أولاً). */
+export function autoDetectPattern(fileNames: string[], kind: MediaKind = 'anime'): string | null {
+  return autoDetectStems(fileNames.map(stripExtension).filter((s) => s.length > 0), kind)
+}
+
+/** اكتشاف النمط من نصوص جاهزة (بعد حذف الامتداد أو أسماء مجلدات الفصول). null = لم يتعرف، '' = وحدة واحدة. */
+export function autoDetectStems(stems: string[], kind: MediaKind = 'anime'): string | null {
+  const candidates = kind === 'manga' ? MANGA_CANDIDATES : GENERIC_CANDIDATES
 
   let best: { candidate: string; compiled: CompiledPattern; matched: string[] } | null = null
-  // أنماط ذات علامة مميزة أولاً (EP / SxxE / "- ")، و{n} المجرد آخر ملاذ فقط لأنه يلتقط أي رقم في الاسم
-  for (const candidate of GENERIC_CANDIDATES) {
+  // أنماط ذات علامة مميزة أولاً (EP / SxxE / Ch / "- ")، و{n} المجرد آخر ملاذ فقط لأنه يلتقط أي رقم في الاسم
+  for (const candidate of candidates) {
     if (candidate === '{n}') continue
     const compiled = compilePattern(candidate)
     if (!compiled.regex) continue
@@ -173,7 +204,7 @@ export function autoDetectPattern(fileNames: string[]): string | null {
     return stems.length === 1 ? '' : null
   }
   if (best.matched.length * 2 < stems.length) return null
-  if (best.candidate !== 'EP {n}' && best.candidate !== 'Episode {n}' && best.candidate !== 'الحلقة {n}' && best.candidate !== 'حلقة {n}') {
+  if (!PREFIX_DERIVABLE.has(best.candidate)) {
     // S{season}E{n} و "- {n}" و "{n}" أنماط عامة جاهزة
     return best.candidate
   }

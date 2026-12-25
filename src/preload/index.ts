@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { Api, PlayerState } from '../shared/types'
+import type { Api, PlayerState, ReaderState } from '../shared/types'
 
 const api: Api = {
   getAppInfo: () => ipcRenderer.invoke('app:info'),
@@ -48,6 +48,22 @@ const api: Api = {
     return () => {
       ipcRenderer.removeListener('data:changed', listener)
     }
+  },
+
+  startReader: (titleId, number) => ipcRenderer.invoke('reader:start', titleId, number),
+  getReaderState: () => ipcRenderer.invoke('reader:state'),
+  onReaderEvent: (callback) => {
+    const listener = (_event: IpcRendererEvent, state: ReaderState) => callback(state)
+    ipcRenderer.on('reader:event', listener)
+    return () => {
+      ipcRenderer.removeListener('reader:event', listener)
+    }
+  },
+  sendReaderCommand: (command) => {
+    ipcRenderer.invoke('reader:command', command).catch((error: unknown) => console.error(error))
+  },
+  readerWindowAction: (action) => {
+    ipcRenderer.invoke('reader:window', action).catch((error: unknown) => console.error(error))
   },
 }
 

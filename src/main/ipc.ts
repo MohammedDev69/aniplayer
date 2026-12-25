@@ -9,6 +9,7 @@ import type {
   MediaKind,
   PlayerCommand,
   PreviewInput,
+  ReaderCommand,
   RelationBase,
   RelationInfo,
   SearchResult,
@@ -31,6 +32,7 @@ import {
   updateSource,
 } from './library'
 import type { PlayerManager } from './player'
+import type { ReaderManager } from './reader'
 import { previewSource } from './scanner'
 
 const SETTING_KEY = /^[a-zA-Z0-9_.-]{1,64}$/
@@ -159,7 +161,35 @@ function asSourceInput(value: unknown): SourceInput {
   }
 }
 
-export function registerIpc(getDb: () => DatabaseSync, dbPath: string, player: PlayerManager): void {
+function asReaderCommand(raw: unknown): ReaderCommand {
+  const v = asRecord(raw, 'أمر القارئ')
+  switch (v.type) {
+    case 'next-page':
+    case 'prev-page':
+    case 'next-chapter':
+    case 'prev-chapter':
+      return { type: v.type }
+    case 'go-to-page':
+      return { type: 'go-to-page', page: asInt(v.page, 'الصفحة', 0, 1_000_000) }
+    case 'play-chapter':
+      return { type: 'play-chapter', number: asNumber(v.number, 'رقم الفصل', 0, 100_000) }
+    case 'set-double':
+      if (typeof v.double !== 'boolean') fail('قيمة وضع الصفحتين غير صالحة.')
+      return { type: 'set-double', double: v.double }
+    case 'set-direction':
+      if (v.direction !== 'rtl' && v.direction !== 'ltr') fail('اتجاه القراءة غير صالح.')
+      return { type: 'set-direction', direction: v.direction }
+    default:
+      fail('أمر قارئ غير معروف.')
+  }
+}
+
+export function registerIpc(
+  getDb: () => DatabaseSync,
+  dbPath: string,
+  player: PlayerManager,
+  reader: ReaderManager,
+): void {
   const detailsCache = new Map<string, MediaDetailsBase>()
 
   async function loadDetails(anilistId: number, kind: MediaKind): Promise<MediaDetailsBase> {
@@ -238,7 +268,10 @@ export function registerIpc(getDb: () => DatabaseSync, dbPath: string, player: P
 
   ipcMain.handle('preview:source', (_event, rawInput: unknown) => {
     const v = asRecord(rawInput, 'المعاينة')
-    const input: PreviewInput = { folderPath: asFolderPath(v.folderPath) }
+    const input: PreviewInput = {
+      folderPath: asFolderPath(v.folderPath),
+      kind: v.kind === undefined ? 'anime' : asKind(v.kind),
+    }
     if (v.pattern !== undefined) input.pattern = asPattern(v.pattern)
     if (v.numberOffset !== undefined) input.numberOffset = asInt(v.numberOffset, 'إزاحة الترقيم', -10_000, 10_000)
     return previewSource(input)
@@ -326,4 +359,25 @@ export function registerIpc(getDb: () => DatabaseSync, dbPath: string, player: P
   })
 
   ipcMain.handle('library:continue', () => getContinueWatching(getDb()))
+
+  // ===== قارئ المانجا =====
+
+  ipcMain.handle('reader:start', async (_event, rawTitleId: unknown, rawNumber: unknown) => {
+    const titleId = asInt(rawTitleId, 'معرّف العمل', 1, MAX_ID)
+    const number = asNumber(rawNumber, 'رقم الفصل', 0, 100_000)
+    await reader.start(titleId, number)
+  })
+
+  ipcMain.handle('reader:state', () => reader.getState())
+
+  ipcMain.handle('reader:command', (_event, rawCommand: unknown) => {
+    reader.command(asReaderCommand(rawCommand))
+  })
+
+  ipcMain.handle('reader:window', (_event, rawAction: unknown) => {
+    if (rawAction !== 'minimize' && rawAction !== 'close' && rawAction !== 'toggle-fullscreen') {
+      fail('إجراء نافذة غير صالح.')
+    }
+    reader.windowAction(rawAction)
+  })
 }

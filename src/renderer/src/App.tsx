@@ -107,7 +107,8 @@ export default function App() {
 
   async function handleContinue(item: ContinueItem) {
     try {
-      await window.api.startPlayer(item.titleId, item.number)
+      if (item.kind === 'manga') await window.api.startReader(item.titleId, item.number)
+      else await window.api.startPlayer(item.titleId, item.number)
     } catch (error) {
       console.error('فشل بدء التشغيل', error)
     }

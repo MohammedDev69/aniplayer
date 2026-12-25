@@ -1,17 +1,28 @@
 import { existsSync, readdirSync, statSync } from 'node:fs'
-import { extname, join } from 'node:path'
-import { autoDetectPattern, compilePattern, parseEpisodeFromStem, stripExtension } from '../shared/pattern'
-import type { PreviewFile, PreviewInput, PreviewResult } from '../shared/types'
+import { basename, extname, join } from 'node:path'
+import {
+  autoDetectStems,
+  compilePattern,
+  parseEpisodeFromStem,
+  stripExtension,
+} from '../shared/pattern'
+import type { MediaKind, PreviewFile, PreviewInput, PreviewResult } from '../shared/types'
 
 const VIDEO_EXTENSIONS = new Set([
   '.mkv', '.mp4', '.avi', '.mov', '.webm', '.m4v', '.ts', '.wmv', '.flv', '.m2ts', '.mpg', '.mpeg', '.ogm', '.3gp',
 ])
 
+const MANGA_ARCHIVE_EXTENSIONS = new Set(['.cbz', '.cbr', '.zip'])
+const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.avif'])
+
 const PREVIEW_LIMIT = 100
 
 export interface VideoFile {
   path: string
+  /** الاسم المعروض (اسم الملف أو اسم مجلد الفصل) */
   name: string
+  /** النص الذي يُطابَق عليه النمط (بدون امتداد للملفات، كامل لمجلدات الصور) */
+  stem: string
   sizeBytes: number
   mtimeMs: number
 }
@@ -36,13 +47,103 @@ export function listVideoFiles(folderPath: string): VideoFile[] {
     const fullPath = join(folderPath, entry.name)
     try {
       const stat = statSync(fullPath)
-      files.push({ path: fullPath, name: entry.name, sizeBytes: stat.size, mtimeMs: Math.round(stat.mtimeMs) })
+      files.push({
+        path: fullPath,
+        name: entry.name,
+        stem: stripExtension(entry.name),
+        sizeBytes: stat.size,
+        mtimeMs: Math.round(stat.mtimeMs),
+      })
     } catch {
       // ملف غير قابل للقراءة — نتجاهله
     }
   }
   files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
   return files
+}
+
+function directImages(folderPath: string): { sizeBytes: number; mtimeMs: number }[] {
+  let entries
+  try {
+    entries = readdirSync(folderPath, { withFileTypes: true })
+  } catch {
+    return []
+  }
+  const images: { sizeBytes: number; mtimeMs: number }[] = []
+  for (const entry of entries) {
+    if (!entry.isFile() || !IMAGE_EXTENSIONS.has(extname(entry.name).toLowerCase())) continue
+    try {
+      const stat = statSync(join(folderPath, entry.name))
+      images.push({ sizeBytes: stat.size, mtimeMs: Math.round(stat.mtimeMs) })
+    } catch {
+      // تجاهل
+    }
+  }
+  return images
+}
+
+/**
+ * وحدات المانجا داخل مجلد:
+ * - ملفات أرشيف: .cbz / .zip / .cbr
+ * - مجلدات فرعية تحتوي صوراً: كل مجلد = فصل واحد
+ * - صور مباشرة داخل المجلد نفسه: تُعتبر فصلاً واحداً باسم المجلد
+ */
+export function listMangaFiles(folderPath: string): VideoFile[] {
+  let entries
+  try {
+    entries = readdirSync(folderPath, { withFileTypes: true })
+  } catch {
+    return []
+  }
+  const units: VideoFile[] = []
+
+  for (const entry of entries) {
+    const fullPath = join(folderPath, entry.name)
+    if (entry.isFile()) {
+      if (!MANGA_ARCHIVE_EXTENSIONS.has(extname(entry.name).toLowerCase())) continue
+      try {
+        const stat = statSync(fullPath)
+        units.push({
+          path: fullPath,
+          name: entry.name,
+          stem: stripExtension(entry.name),
+          sizeBytes: stat.size,
+          mtimeMs: Math.round(stat.mtimeMs),
+        })
+      } catch {
+        // تجاهل
+      }
+    } else if (entry.isDirectory()) {
+      const images = directImages(fullPath)
+      if (images.length === 0) continue
+      units.push({
+        path: fullPath,
+        name: entry.name,
+        stem: entry.name,
+        sizeBytes: images.reduce((sum, image) => sum + image.sizeBytes, 0),
+        mtimeMs: images.reduce((latest, image) => Math.max(latest, image.mtimeMs), 0),
+      })
+    }
+  }
+
+  const rootImages = directImages(folderPath)
+  if (rootImages.length > 0) {
+    const folderName = basename(folderPath)
+    units.push({
+      path: folderPath,
+      name: folderName,
+      stem: folderName,
+      sizeBytes: rootImages.reduce((sum, image) => sum + image.sizeBytes, 0),
+      mtimeMs: rootImages.reduce((latest, image) => Math.max(latest, image.mtimeMs), 0),
+    })
+  }
+
+  units.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
+  return units
+}
+
+export function listMediaFiles(folderPath: string, kind: MediaKind): VideoFile[] {
+  return kind === 'manga' ? listMangaFiles(folderPath) : listVideoFiles(folderPath)
 }
 
 export interface MatchResult {
@@ -58,7 +159,7 @@ export function matchVideos(videos: VideoFile[], pattern: string, offset: number
   const matched: ParsedVideo[] = []
   const unmatched: VideoFile[] = []
 
-  // وضع الأفلام: كل ملفات الفيديو = الحلقة 1
+  // بلا نمط: كل الوحدات = الوحدة 1 (فيلم/فصل مفرد)
   if (compiled.movieMode) {
     for (const video of videos) {
       matched.push({ ...video, rawNumber: 1, numberFrom: 1, numberTo: 1 })
@@ -66,11 +167,11 @@ export function matchVideos(videos: VideoFile[], pattern: string, offset: number
     return { matched, unmatched, error: null }
   }
 
-  // نمط بلا {n} (نص حرفي): الملفات المطابقة = الحلقة 1
+  // نمط بلا {n} (نص حرفي): الوحدات المطابقة = الوحدة 1
   if (!compiled.hasNumber) {
     const regex = compiled.regex!
     for (const video of videos) {
-      if (regex.test(stripExtension(video.name))) {
+      if (regex.test(video.stem)) {
         matched.push({ ...video, rawNumber: 1, numberFrom: 1, numberTo: 1 })
       } else {
         unmatched.push(video)
@@ -80,7 +181,7 @@ export function matchVideos(videos: VideoFile[], pattern: string, offset: number
   }
 
   for (const video of videos) {
-    const parsed = parseEpisodeFromStem(stripExtension(video.name), compiled)
+    const parsed = parseEpisodeFromStem(video.stem, compiled)
     if (!parsed) {
       unmatched.push(video)
       continue
@@ -105,9 +206,10 @@ function isDirectory(path: string): boolean {
 
 export function previewSource(input: PreviewInput): PreviewResult {
   const { folderPath } = input
+  const kind: MediaKind = input.kind ?? 'anime'
   const offset = input.numberOffset ?? 0
   const folderExists = isDirectory(folderPath)
-  const videos = folderExists ? listVideoFiles(folderPath) : []
+  const videos = folderExists ? listMediaFiles(folderPath, kind) : []
 
   const unmatchedAll = (): PreviewFile[] =>
     videos.slice(0, PREVIEW_LIMIT).map((v) => ({ name: v.name, sizeBytes: v.sizeBytes, matched: false, number: null, numberTo: null }))
@@ -120,7 +222,7 @@ export function previewSource(input: PreviewInput): PreviewResult {
     pattern = input.pattern
   } else {
     autoDetected = true
-    suggestedPattern = autoDetectPattern(videos.map((v) => v.name))
+    suggestedPattern = autoDetectStems(videos.map((v) => v.stem), kind)
     if (suggestedPattern === null) {
       return {
         folderPath,

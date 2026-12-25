@@ -104,6 +104,7 @@ export function HomePage({
           <h3 className="text-lg font-bold">أكمل المشاهدة</h3>
           <div className="mt-3 flex gap-4 overflow-x-auto pb-2">
             {continueItems.map((item) => {
+              const isManga = item.kind === 'manga'
               const fraction =
                 item.durationSec && item.durationSec > 0
                   ? Math.min(100, Math.max(0, (item.positionSec / item.durationSec) * 100))
@@ -127,8 +128,9 @@ export function HomePage({
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-1 text-sm font-bold">{displayTitle(item)}</p>
                     <p className="mt-0.5 text-xs text-muted">
-                      {unitLabel(item.kind)} {formatNumber(item.number)}
-                      {remaining !== null ? ` • ${formatTime(remaining)} متبقية` : ''}
+                      {isManga
+                        ? `الفصل ${formatNumber(item.number)}${item.durationSec ? ` • صفحة ${Math.floor(item.positionSec) + 1} من ${Math.round(item.durationSec)}` : ''}`
+                        : `${unitLabel(item.kind)} ${formatNumber(item.number)}${remaining !== null ? ` • ${formatTime(remaining)} متبقية` : ''}`}
                     </p>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2">
                       <div
@@ -138,7 +140,9 @@ export function HomePage({
                     </div>
                     <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-2">
                       <Play size={12} className="fill-brand-2" />
-                      أكمل من {formatTime(item.positionSec)}
+                      {isManga
+                        ? `أكمل القراءة من صفحة ${Math.floor(item.positionSec) + 1}`
+                        : `أكمل من ${formatTime(item.positionSec)}`}
                     </p>
                   </div>
                 </button>

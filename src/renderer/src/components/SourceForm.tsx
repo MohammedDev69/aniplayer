@@ -1,9 +1,10 @@
 import { FolderOpen, LoaderCircle, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import type { PreviewResult, SourceInput } from '../../../shared/types'
+import type { MediaKind, PreviewResult, SourceInput } from '../../../shared/types'
 import { errorMessage, formatBytes, formatNumber } from '../lib/format'
 
 interface SourceFormProps {
+  kind?: MediaKind
   initialFolder?: string
   initial?: Partial<Pick<SourceInput, 'pattern' | 'firstExpected' | 'lastExpected' | 'numberOffset'>>
   lockFolder?: boolean
@@ -21,6 +22,7 @@ function parseInteger(value: string): number | null {
 }
 
 export function SourceForm({
+  kind = 'anime',
   initialFolder,
   initial,
   lockFolder = false,
@@ -29,6 +31,12 @@ export function SourceForm({
   onSubmit,
   onCancel,
 }: SourceFormProps) {
+  const isManga = kind === 'manga'
+  const unit = isManga ? 'فصل' : 'حلقة'
+  const units = isManga ? 'فصول' : 'حلقات'
+  const unitCap = isManga ? 'الفصل' : 'الحلقة'
+  const firstLabel = isManga ? 'أول فصل متوقع' : 'أول حلقة متوقعة'
+  const lastLabel = isManga ? 'آخر فصل متوقع' : 'آخر حلقة متوقعة'
   const [folderPath, setFolderPath] = useState(initialFolder ?? '')
   const [pattern, setPattern] = useState(initial?.pattern ?? '')
   const [firstExpected, setFirstExpected] = useState(String(initial?.firstExpected ?? 1))
@@ -77,7 +85,7 @@ export function SourceForm({
     const timer = setTimeout(async () => {
       try {
         if (pendingAutoRef.current) {
-          const res = await window.api.previewSource({ folderPath: folder })
+          const res = await window.api.previewSource({ folderPath: folder, kind })
           if (reqId !== reqIdRef.current) return
           pendingAutoRef.current = false
           setAutoFailed(res.suggestedPattern === null)
@@ -85,7 +93,7 @@ export function SourceForm({
           setPreviewError(null)
           if (res.suggestedPattern !== null) setPattern(res.suggestedPattern)
         } else {
-          const res = await window.api.previewSource({ folderPath: folder, pattern, numberOffset: offsetValue })
+          const res = await window.api.previewSource({ folderPath: folder, pattern, numberOffset: offsetValue, kind })
           if (reqId !== reqIdRef.current) return
           setPreview(res)
           setPreviewError(null)
@@ -98,7 +106,7 @@ export function SourceForm({
       }
     }, 350)
     return () => clearTimeout(timer)
-  }, [folderPath, pattern, numberOffset])
+  }, [folderPath, pattern, numberOffset, kind])
 
   const firstNum = parseInteger(firstExpected)
   const offsetNum = parseInteger(numberOffset)
@@ -106,10 +114,10 @@ export function SourceForm({
   const lastNum = lastTrimmed === '' ? null : parseInteger(lastExpected)
 
   let fieldsError: string | null = null
-  if (firstNum === null || firstNum < 1) fieldsError = 'أول حلقة متوقعة يجب أن تكون رقماً صحيحاً (1 أو أكثر).'
+  if (firstNum === null || firstNum < 1) fieldsError = `${firstLabel}: يجب إدخال رقم صحيح (1 أو أكثر).`
   else if (offsetNum === null) fieldsError = 'إزاحة الترقيم يجب أن تكون رقماً صحيحاً.'
-  else if (lastTrimmed !== '' && lastNum === null) fieldsError = 'آخر حلقة متوقعة يجب أن تكون رقماً صحيحاً.'
-  else if (lastNum !== null && lastNum < firstNum) fieldsError = 'آخر حلقة متوقعة يجب أن تكون أكبر من أو تساوي أول حلقة.'
+  else if (lastTrimmed !== '' && lastNum === null) fieldsError = `${lastLabel}: يجب إدخال رقم صحيح.`
+  else if (lastNum !== null && lastNum < firstNum) fieldsError = `${lastLabel} يجب أن تكون أكبر من أو تساوي ${firstLabel}.`
 
   const canSubmit =
     !submitting &&
@@ -144,16 +152,16 @@ export function SourceForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="mb-1.5 block text-xs font-semibold text-muted">مجلد الحلقات</label>
+        <label className="mb-1.5 block text-xs font-semibold text-muted">مجلد {units}</label>
         <div className="flex gap-2">
           <input
             dir="ltr"
             value={folderPath}
             onChange={(event) => applyFolder(event.target.value)}
             disabled={lockFolder}
-            placeholder="E:\Anime\Show\Season 1"
+            placeholder={isManga ? 'E:\\Manga\\Series' : 'E:\\Anime\\Show\\Season 1'}
             className="field flex-1 text-left"
-            aria-label="مسار مجلد الحلقات"
+            aria-label={`مسار مجلد ${units}`}
           />
           {!lockFolder && (
             <button type="button" onClick={() => void handlePickFolder()} className="btn btn-secondary shrink-0">
@@ -173,21 +181,30 @@ export function SourceForm({
             setAutoFailed(false)
             setPattern(event.target.value)
           }}
-          placeholder="EP {n}"
+          placeholder={isManga ? 'Ch {n}' : 'EP {n}'}
           className="field text-left font-medium"
           aria-label="نمط التسمية"
         />
-        <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-          <code dir="ltr" className="rounded bg-surface-2 px-1">{'{n}'}</code> = رقم الحلقة (مثال:{' '}
-          <code dir="ltr" className="rounded bg-surface-2 px-1">{'EP {n}'}</code> أو{' '}
-          <code dir="ltr" className="rounded bg-surface-2 px-1">{'S{season}E{n}'}</code>). اتركه فارغاً
-          لمجلد فيلم واحد: كل ملف = الحلقة 1.
-        </p>
+        {isManga ? (
+          <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+            <code dir="ltr" className="rounded bg-surface-2 px-1">{'{n}'}</code> = رقم الفصل (مثال:{' '}
+            <code dir="ltr" className="rounded bg-surface-2 px-1">{'Ch {n}'}</code> أو{' '}
+            <code dir="ltr" className="rounded bg-surface-2 px-1">{'Chapter {n}'}</code>). المدعوم: ملفات CBZ
+            وZIP ومجلدات الصور. اتركه فارغاً لمجلد فصل واحد: الوحدة = الفصل 1.
+          </p>
+        ) : (
+          <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+            <code dir="ltr" className="rounded bg-surface-2 px-1">{'{n}'}</code> = رقم الحلقة (مثال:{' '}
+            <code dir="ltr" className="rounded bg-surface-2 px-1">{'EP {n}'}</code> أو{' '}
+            <code dir="ltr" className="rounded bg-surface-2 px-1">{'S{season}E{n}'}</code>). اتركه فارغاً
+            لمجلد فيلم واحد: كل ملف = الحلقة 1.
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div>
-          <label className="mb-1.5 block text-xs font-semibold text-muted">أول حلقة متوقعة</label>
+          <label className="mb-1.5 block text-xs font-semibold text-muted">{firstLabel}</label>
           <input
             type="number"
             min={1}
@@ -195,11 +212,11 @@ export function SourceForm({
             value={firstExpected}
             onChange={(event) => setFirstExpected(event.target.value)}
             className="field text-left"
-            aria-label="أول حلقة متوقعة"
+            aria-label={firstLabel}
           />
         </div>
         <div>
-          <label className="mb-1.5 block text-xs font-semibold text-muted">آخر حلقة متوقعة (اختياري)</label>
+          <label className="mb-1.5 block text-xs font-semibold text-muted">{lastLabel} (اختياري)</label>
           <input
             type="number"
             min={1}
@@ -208,7 +225,7 @@ export function SourceForm({
             onChange={(event) => setLastExpected(event.target.value)}
             placeholder={autoEndHint ?? 'تلقائي'}
             className="field text-left"
-            aria-label="آخر حلقة متوقعة"
+            aria-label={lastLabel}
           />
         </div>
         <div>
@@ -219,7 +236,7 @@ export function SourceForm({
             value={numberOffset}
             onChange={(event) => setNumberOffset(event.target.value)}
             className="field text-left"
-            title="تُطرح من رقم الملف: ملف 13 مع إزاحة 12 يصبح الحلقة 1"
+            title={`تُطرح من رقم الملف: ملف 13 مع إزاحة 12 يصبح ${unitCap} 1`}
             aria-label="إزاحة الترقيم"
           />
         </div>
@@ -229,7 +246,7 @@ export function SourceForm({
       {folderPath.trim() !== '' && (
         <div className="rounded-2xl border border-border bg-surface-2/40 p-4">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="chip">ملفات الفيديو: {preview?.totalVideos ?? '…'}</span>
+            <span className="chip">{isManga ? 'ملفات الفصول' : 'ملفات الفيديو'}: {preview?.totalVideos ?? '…'}</span>
             {preview && (
               <>
                 <span className="chip border-emerald-400/30 text-emerald-300">
@@ -258,13 +275,18 @@ export function SourceForm({
               {autoFailed && (
                 <p className="flex items-start gap-2 text-xs leading-relaxed text-amber-300">
                   <TriangleAlert size={15} className="mt-0.5 shrink-0" />
-                  لم أتعرف على النمط تلقائياً. اكتب النمط يدوياً (مثل <code dir="ltr">EP {'{n}'}</code>)، أو
-                  اتركه فارغاً إن كانت كل ملفات المجلد لفيلم واحد (كل ملف = الحلقة 1).
+                  لم أتعرف على النمط تلقائياً. اكتب النمط يدوياً (مثل{' '}
+                  <code dir="ltr">{isManga ? 'Ch {n}' : 'EP {n}'}</code>)، أو اتركه فارغاً إن كانت كل
+                  الوحدات في المجلد {isManga ? 'لفصل واحد (الوحدة = الفصل 1)' : 'لفيلم واحد (كل ملف = الحلقة 1)'}.
                 </p>
               )}
               {preview.patternError && <p className="text-xs font-semibold text-red-300">{preview.patternError}</p>}
               {!preview.patternError && preview.totalVideos === 0 && (
-                <p className="text-xs text-muted">لا توجد ملفات فيديو في هذا المجلد.</p>
+                <p className="text-xs text-muted">
+                  {isManga
+                    ? 'لا توجد ملفات CBZ/ZIP أو مجلدات صور في هذا المجلد.'
+                    : 'لا توجد ملفات فيديو في هذا المجلد.'}
+                </p>
               )}
               {!preview.patternError && preview.movieMode && preview.totalVideos > 0 && (
                 <p
@@ -276,8 +298,12 @@ export function SourceForm({
                   {preview.totalVideos > 1 ? (
                     <>
                       <TriangleAlert size={15} className="mt-0.5 shrink-0" />
-                      النمط بلا {'{n}'}: كل الملفات المطابقة ستُعتبر الحلقة 1 (وضع الأفلام).
+                      {isManga
+                        ? 'النمط بلا {n}: كل الوحدات المطابقة ستُعتبر الفصل 1.'
+                        : 'النمط بلا {n}: كل الملفات المطابقة ستُعتبر الحلقة 1 (وضع الأفلام).'}
                     </>
+                  ) : isManga ? (
+                    'وحدة واحدة: تُعتبر الفصل 1.'
                   ) : (
                     'وضع الأفلام: الملف يُعتبر الحلقة 1.'
                   )}
@@ -302,7 +328,7 @@ export function SourceForm({
                       <span className="shrink-0 text-muted/70">{formatBytes(file.sizeBytes)}</span>
                       {file.matched ? (
                         <span className="shrink-0 font-bold text-brand-2">
-                          الحلقة{' '}
+                          {unitCap}{' '}
                           {file.numberTo != null && file.number != null && file.numberTo > file.number
                             ? `${formatNumber(file.number)}–${formatNumber(file.numberTo)}`
                             : formatNumber(file.number ?? 0)}

@@ -17,7 +17,7 @@ import type {
   TitleSummary,
   UnitProgress,
 } from '../shared/types'
-import { listVideoFiles, matchVideos } from './scanner'
+import { listMediaFiles, matchVideos } from './scanner'
 
 interface TitleRow {
   id: number
@@ -152,7 +152,8 @@ function insertRelations(db: DatabaseSync, titleId: number, relations: RelationB
 }
 
 function scanSourceIntoDb(db: DatabaseSync, sourceId: number, titleId: number, source: SourceInput): void {
-  const videos = listVideoFiles(source.folderPath)
+  const kindRow = db.prepare('SELECT kind FROM titles WHERE id = ?').get(titleId) as { kind: MediaKind } | undefined
+  const videos = listMediaFiles(source.folderPath, kindRow?.kind ?? 'anime')
   const { matched, error } = matchVideos(videos, source.pattern, source.numberOffset)
   if (error) throw new Error(error)
 
@@ -573,7 +574,9 @@ export function getContinueWatching(db: DatabaseSync): ContinueItem[] {
       `SELECT p.title_id, p.number, p.position_sec, p.duration_sec, p.updated_at,
               t.anilist_id, t.kind, t.title_romaji, t.title_english, t.title_native, t.cover_url, t.format
        FROM progress p JOIN titles t ON t.id = p.title_id
-       WHERE p.finished_at IS NULL AND p.position_sec > 5
+       WHERE p.finished_at IS NULL AND (
+         (t.kind = 'anime' AND p.position_sec > 5) OR (t.kind = 'manga' AND p.position_sec > 0)
+       )
        ORDER BY p.updated_at DESC, p.title_id DESC LIMIT 12`,
     )
     .all() as unknown as {
