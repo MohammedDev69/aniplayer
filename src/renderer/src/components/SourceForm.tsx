@@ -161,7 +161,7 @@ export function SourceForm({
             disabled={lockFolder}
             placeholder={isManga ? 'E:\\Manga\\Series' : 'E:\\Anime\\Show\\Season 1'}
             className="field flex-1 text-left"
-            aria-label={`مسار مجلد ${units}`}
+            aria-label={isManga ? 'مسار مجلد الفصول' : 'مسار مجلد الحلقات'}
           />
           {!lockFolder && (
             <button type="button" onClick={() => void handlePickFolder()} className="btn btn-secondary shrink-0">
