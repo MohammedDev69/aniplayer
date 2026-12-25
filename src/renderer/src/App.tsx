@@ -1,10 +1,12 @@
-import { BookOpen, Clapperboard } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import type { AppInfo, LibraryStats, PageId } from '../../shared/types'
+import { Plus } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { AppInfo, LibraryStats, MediaKind, PageId, TitleSummary } from '../../shared/types'
+import { AddTitleModal } from './components/AddTitleModal'
 import { Sidebar } from './components/Sidebar'
-import { ComingSoonPage } from './pages/ComingSoon'
 import { HomePage } from './pages/Home'
+import { LibraryPage } from './pages/Library'
 import { SettingsPage } from './pages/Settings'
+import { TitlePage } from './pages/Title'
 
 const PAGES: PageId[] = ['home', 'anime', 'manga', 'settings']
 
@@ -15,43 +17,96 @@ const PAGE_META: Record<PageId, { title: string; subtitle: string }> = {
   settings: { title: 'الإعدادات', subtitle: 'معلومات النظام والتفضيلات' },
 }
 
+interface AddModalState {
+  kind: MediaKind
+  anilistId?: number
+}
+
 export default function App() {
   const [page, setPage] = useState<PageId>('home')
   const [info, setInfo] = useState<AppInfo | null>(null)
   const [stats, setStats] = useState<LibraryStats | null>(null)
+  const [library, setLibrary] = useState<TitleSummary[]>([])
+  const [libraryLoading, setLibraryLoading] = useState(true)
+  const [selectedTitleId, setSelectedTitleId] = useState<number | null>(null)
+  const [addModal, setAddModal] = useState<AddModalState | null>(null)
+  const [rescanAllBusy, setRescanAllBusy] = useState(false)
   const navigatedRef = useRef(false)
+
+  const reloadLibrary = useCallback(async () => {
+    try {
+      const [list, statsRes] = await Promise.all([window.api.listLibrary(), window.api.getStats()])
+      setLibrary(list)
+      setStats(statsRes)
+    } catch (error) {
+      console.error('فشل تحميل المكتبة', error)
+    } finally {
+      setLibraryLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
     void (async () => {
       try {
-        const [infoRes, statsRes, saved] = await Promise.all([
+        const [infoRes, saved] = await Promise.all([
           window.api.getAppInfo(),
-          window.api.getStats(),
           window.api.getSetting('ui.lastPage').catch(() => null),
         ])
         if (cancelled) return
         setInfo(infoRes)
-        setStats(statsRes)
         if (!navigatedRef.current && saved && (PAGES as string[]).includes(saved)) {
           setPage(saved as PageId)
         }
       } catch (error) {
         console.error('فشل تحميل بيانات التطبيق', error)
       }
+      if (!cancelled) await reloadLibrary()
     })()
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [reloadLibrary])
 
   function navigate(next: PageId) {
     navigatedRef.current = true
     setPage(next)
+    setSelectedTitleId(null)
     void window.api.setSetting('ui.lastPage', next).catch((error: unknown) => console.error(error))
   }
 
-  const meta = PAGE_META[page]
+  function openTitle(titleId: number) {
+    setSelectedTitleId(titleId)
+  }
+
+  function handleAdded(titleId: number, kind: MediaKind) {
+    setAddModal(null)
+    setPage(kind === 'manga' ? 'manga' : 'anime')
+    setSelectedTitleId(titleId)
+    void reloadLibrary()
+  }
+
+  function handleDeleted() {
+    setSelectedTitleId(null)
+    void reloadLibrary()
+  }
+
+  async function handleRescanAll() {
+    setRescanAllBusy(true)
+    try {
+      await window.api.rescan(null)
+      await reloadLibrary()
+    } catch (error) {
+      console.error('فشل إعادة الفحص', error)
+    } finally {
+      setRescanAllBusy(false)
+    }
+  }
+
+  const meta =
+    selectedTitleId !== null
+      ? { title: 'تفاصيل العمل', subtitle: 'الحلقات والمصادر والمعلومات' }
+      : PAGE_META[page]
 
   return (
     <div dir="rtl" className="flex h-screen overflow-hidden bg-bg text-ink">
@@ -61,48 +116,77 @@ export default function App() {
           aria-hidden
           className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-brand/15 blur-3xl"
         />
-        <header className="relative z-10 flex items-center justify-between border-b border-border/70 bg-surface/50 px-8 py-5 backdrop-blur">
-          <div>
+        <header className="relative z-10 flex items-center justify-between gap-4 border-b border-border/70 bg-surface/50 px-8 py-4 backdrop-blur">
+          <div className="min-w-0">
             <h1 className="text-xl font-extrabold">{meta.title}</h1>
             <p className="mt-0.5 text-sm text-muted">{meta.subtitle}</p>
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-border bg-surface-2/80 px-4 py-1.5 text-xs text-muted">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            محلي • يعمل بدون إنترنت
+          <div className="flex shrink-0 items-center gap-3">
+            {page !== 'settings' && (
+              <button
+                type="button"
+                onClick={() => setAddModal({ kind: page === 'manga' ? 'manga' : 'anime' })}
+                className="btn btn-primary px-4 py-2.5"
+              >
+                <Plus size={17} />
+                إضافة عمل
+              </button>
+            )}
+            <div className="hidden items-center gap-2 rounded-full border border-border bg-surface-2/80 px-4 py-1.5 text-xs text-muted lg:flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              محلي • يعمل بدون إنترنت
+            </div>
           </div>
         </header>
         <div className="relative z-10 min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-6xl px-8 py-8">
-            {page === 'home' && <HomePage info={info} stats={stats} />}
-            {page === 'anime' && (
-              <ComingSoonPage
-                icon={Clapperboard}
-                title="مكتبة الأنمي"
-                description="هنا ستضيف أعمالك، تربطها بمجلداتك، وتشاهد الحلقات المتاحة وتكتشف الناقص تلقائياً."
-                items={[
-                  'البحث في AniList وإضافة العمل بكل تفاصيله',
-                  'ربط مجلد الملفات مع نمط تسمية ومعاينة فورية',
-                  'شبكة الحلقات: متاح، غير موجود، لم يُبث بعد',
-                  'مشاهدة عبر mpv مع حفظ مكان التوقف تلقائيًا',
-                ]}
+            {selectedTitleId !== null ? (
+              <TitlePage
+                key={selectedTitleId}
+                titleId={selectedTitleId}
+                onBack={() => setSelectedTitleId(null)}
+                onOpenTitle={openTitle}
+                onAddRelated={(anilistId, kind) => setAddModal({ kind, anilistId })}
+                onDeleted={handleDeleted}
+                onChanged={() => void reloadLibrary()}
               />
-            )}
-            {page === 'manga' && (
-              <ComingSoonPage
-                icon={BookOpen}
-                title="مكتبة المانجا"
-                description="نفس فكرة الأنمي، لكن للفصول: اربط مجلدات الفصول وتابع قراءتك من حيث توقفت."
-                items={[
-                  'قراءة ملفات CBZ ومجلدات الصور',
-                  'حفظ رقم الصفحة وآخر فصل مقروء',
-                  'كشف الفصول الناقصة مقارنة بعدد الفصول في AniList',
-                ]}
+            ) : page === 'home' ? (
+              <HomePage
+                info={info}
+                stats={stats}
+                hasLibrary={library.length > 0}
+                onAdd={() => setAddModal({ kind: 'anime' })}
+                onBrowse={() => navigate('anime')}
               />
+            ) : page === 'anime' || page === 'manga' ? (
+              <LibraryPage
+                kind={page}
+                items={library}
+                loading={libraryLoading}
+                rescanning={rescanAllBusy}
+                onOpen={openTitle}
+                onAdd={() => setAddModal({ kind: page === 'manga' ? 'manga' : 'anime' })}
+                onRescanAll={() => void handleRescanAll()}
+              />
+            ) : (
+              <SettingsPage info={info} />
             )}
-            {page === 'settings' && <SettingsPage info={info} />}
           </div>
         </div>
       </main>
+
+      {addModal && (
+        <AddTitleModal
+          defaultKind={addModal.kind}
+          initialAnilistId={addModal.anilistId ?? null}
+          onClose={() => setAddModal(null)}
+          onAdded={handleAdded}
+          onOpenExisting={(titleId) => {
+            setAddModal(null)
+            openTitle(titleId)
+          }}
+        />
+      )}
     </div>
   )
 }

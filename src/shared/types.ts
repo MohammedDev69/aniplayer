@@ -1,4 +1,5 @@
 export type PageId = 'home' | 'anime' | 'manga' | 'settings'
+export type MediaKind = 'anime' | 'manga'
 
 export interface AppInfo {
   name: string
@@ -18,10 +19,223 @@ export interface LibraryStats {
   completed: number
 }
 
-/** الواجهة الوحيدة المتاحة للـ renderer عبر preload. */
+// ===== AniList =====
+
+export interface DateParts {
+  year: number | null
+  month: number | null
+  day: number | null
+}
+
+export interface SearchResultBase {
+  anilistId: number
+  kind: MediaKind
+  titleRomaji: string | null
+  titleEnglish: string | null
+  titleNative: string | null
+  coverUrl: string | null
+  format: string | null
+  status: string | null
+  totalUnits: number | null
+  year: number | null
+  score: number | null
+}
+
+export interface SearchResult extends SearchResultBase {
+  inLibrary: boolean
+  libraryId: number | null
+}
+
+export interface RelationBase {
+  relatedAnilistId: number
+  relationType: string
+  kind: MediaKind
+  titleRomaji: string | null
+  titleEnglish: string | null
+  format: string | null
+  status: string | null
+  totalUnits: number | null
+  coverUrl: string | null
+  year: number | null
+}
+
+export interface RelationInfo extends RelationBase {
+  inLibrary: boolean
+  libraryId: number | null
+}
+
+export interface StreamingEpisode {
+  title: string | null
+  thumbnail: string | null
+  url: string | null
+  site: string | null
+}
+
+export interface MediaDetailsBase extends SearchResultBase {
+  bannerUrl: string | null
+  description: string | null
+  genres: string[]
+  synonyms: string[]
+  studios: string[]
+  startDate: DateParts | null
+  siteUrl: string | null
+  duration: number | null
+  volumes: number | null
+  nextAiringEpisode: { episode: number; airingAt: number } | null
+  relations: RelationBase[]
+  streamingEpisodes: StreamingEpisode[]
+}
+
+export interface MediaDetails extends Omit<MediaDetailsBase, 'relations'> {
+  relations: RelationInfo[]
+  inLibrary: boolean
+  libraryId: number | null
+}
+
+// ===== Library =====
+
+export type EpisodeStatus = 'available' | 'missing' | 'upcoming'
+
+export interface EpisodeSlot {
+  number: number
+  status: EpisodeStatus
+}
+
+export interface SourceInput {
+  folderPath: string
+  /** فارغ = وضع الأفلام: كل ملفات الفيديو تُعتبر الحلقة 1 */
+  pattern: string
+  firstExpected: number
+  lastExpected: number | null
+  numberOffset: number
+}
+
+export interface SourceInfo extends SourceInput {
+  id: number
+  titleId: number
+  matchedCount: number
+}
+
+export interface EpisodeFile {
+  id: number
+  sourceId: number
+  path: string
+  fileName: string
+  sizeBytes: number
+  mtimeMs: number
+  rawNumber: number
+  numberFrom: number
+  numberTo: number
+}
+
+export interface TitleSummary {
+  id: number
+  anilistId: number
+  kind: MediaKind
+  titleRomaji: string | null
+  titleEnglish: string | null
+  titleNative: string | null
+  coverUrl: string | null
+  format: string | null
+  status: string | null
+  year: number | null
+  totalUnits: number | null
+  score: number | null
+  sourceCount: number
+  fileCount: number
+  available: number
+  missing: number
+  upcoming: number
+  extras: number
+}
+
+export interface TitleDetail {
+  id: number
+  anilistId: number
+  kind: MediaKind
+  titleRomaji: string | null
+  titleEnglish: string | null
+  titleNative: string | null
+  coverUrl: string | null
+  bannerUrl: string | null
+  description: string | null
+  genres: string[]
+  studios: string[]
+  synonyms: string[]
+  format: string | null
+  status: string | null
+  totalUnits: number | null
+  volumes: number | null
+  year: number | null
+  score: number | null
+  duration: number | null
+  siteUrl: string | null
+  nextAiringEpisode: { episode: number; airingAt: number } | null
+  relations: RelationInfo[]
+  sources: SourceInfo[]
+  files: EpisodeFile[]
+  episodes: EpisodeSlot[]
+  extras: number[]
+  counts: { available: number; missing: number; upcoming: number }
+}
+
+// ===== Preview =====
+
+export interface PreviewFile {
+  name: string
+  sizeBytes: number
+  matched: boolean
+  /** الرقم بعد تطبيق الإزاحة */
+  number: number | null
+  numberTo: number | null
+}
+
+export interface PreviewResult {
+  folderPath: string
+  folderExists: boolean
+  totalVideos: number
+  matchedCount: number
+  unmatchedCount: number
+  suggestedPattern: string | null
+  autoDetected: boolean
+  patternError: string | null
+  movieMode: boolean
+  duplicates: number[]
+  files: PreviewFile[]
+  truncated: boolean
+}
+
+export interface PreviewInput {
+  folderPath: string
+  /** غير موجود = اكتشاف تلقائي؛ فارغ = وضع الأفلام */
+  pattern?: string
+  numberOffset?: number
+}
+
+// ===== IPC API =====
+
 export interface Api {
   getAppInfo(): Promise<AppInfo>
   getStats(): Promise<LibraryStats>
   getSetting(key: string): Promise<string | null>
   setSetting(key: string, value: string): Promise<void>
+
+  searchMedia(query: string, kind: MediaKind): Promise<SearchResult[]>
+  getMediaDetails(anilistId: number, kind: MediaKind): Promise<MediaDetails>
+
+  pickFolder(): Promise<string | null>
+  previewSource(input: PreviewInput): Promise<PreviewResult>
+
+  addTitle(input: { anilistId: number; kind: MediaKind; source: SourceInput }): Promise<{ titleId: number }>
+  addSource(titleId: number, source: SourceInput): Promise<{ sourceId: number }>
+  updateSource(
+    sourceId: number,
+    patch: Pick<SourceInput, 'pattern' | 'firstExpected' | 'lastExpected' | 'numberOffset'>,
+  ): Promise<void>
+  removeSource(sourceId: number): Promise<void>
+  removeTitle(titleId: number): Promise<void>
+  rescan(titleId: number | null): Promise<void>
+
+  listLibrary(): Promise<TitleSummary[]>
+  getTitle(titleId: number): Promise<TitleDetail | null>
 }

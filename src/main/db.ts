@@ -85,6 +85,11 @@ const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   ) WITHOUT ROWID;
   `,
+  `
+  ALTER TABLE title_relations ADD COLUMN title_english TEXT;
+  ALTER TABLE title_relations ADD COLUMN year INTEGER;
+  ALTER TABLE title_relations ADD COLUMN kind TEXT;
+  `,
 ]
 
 export function openDatabase(dbPath: string): DatabaseSync {

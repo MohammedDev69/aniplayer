@@ -6,6 +6,7 @@ import {
   Library,
   ListVideo,
   Play,
+  Plus,
   Search,
   Sparkles,
   type LucideIcon,
@@ -15,6 +16,9 @@ import type { AppInfo, LibraryStats } from '../../../shared/types'
 interface HomePageProps {
   info: AppInfo | null
   stats: LibraryStats | null
+  hasLibrary: boolean
+  onAdd: () => void
+  onBrowse: () => void
 }
 
 type StatKey = 'titles' | 'files' | 'inProgress' | 'completed'
@@ -34,17 +38,17 @@ const STEPS: { title: string; text: string; icon: LucideIcon }[] = [
   },
   {
     title: 'اربط مجلدك',
-    text: 'اختر مجلد الملفات وحدّد نمط التسمية مثل ep {n} مع معاينة فورية.',
+    text: 'اختر مجلد الملفات وحدّد نمط التسمية مثل EP {n} مع معاينة فورية.',
     icon: FolderOpen,
   },
   {
-    title: 'شاهد وتابع',
-    text: 'يشغّل mpv الحلقات، يكشف الناقص، ويحفظ مكان توقفك تلقائياً.',
+    title: 'اكتشف الناقص',
+    text: 'يعرض البرنامج كل حلقة: متاحة، غير موجودة، أو لم تُبث بعد — ويعيد الفحص عند الطلب.',
     icon: Play,
   },
 ]
 
-export function HomePage({ info, stats }: HomePageProps) {
+export function HomePage({ info, stats, hasLibrary, onAdd, onBrowse }: HomePageProps) {
   return (
     <div>
       <section className="relative overflow-hidden rounded-3xl border border-border bg-surface p-8">
@@ -59,18 +63,26 @@ export function HomePage({ info, stats }: HomePageProps) {
         <div className="relative">
           <span className="inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand/10 px-3.5 py-1.5 text-xs font-semibold text-brand-2">
             <Sparkles size={14} />
-            الإصدار التجريبي 0.1 — الأساس جاهز
+            مكتبة الأنمي جاهزة — الإصدار {info?.version ?? '…'}
           </span>
           <h2 className="mt-5 text-3xl font-extrabold leading-snug">
             مكتبتك المحلية للأنمي والمانجا
           </h2>
           <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">
-            نظّم أعمالك، اربطها بمجلداتك، واكتشف الحلقات الناقصة تلقائياً — كل شيء محلي على جهازك،
-            بدون حسابات ولا خادم.
+            أضف أعمالك من AniList، اربطها بمجلداتك، واكتشف الحلقات الناقصة تلقائياً — كل شيء محلي على
+            جهازك، بدون حسابات ولا خادم.
           </p>
-          <div className="mt-6 inline-flex items-center gap-2 rounded-xl border border-border bg-surface-2/70 px-4 py-2.5 text-sm text-muted">
-            <FolderOpen size={16} className="text-brand-2" />
-            الخطوة التالية: إضافة الأنمي وربط المجلدات وفحص الحلقات
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={onAdd} className="btn btn-primary px-5 py-3">
+              <Plus size={18} />
+              إضافة عمل
+            </button>
+            {hasLibrary && (
+              <button type="button" onClick={onBrowse} className="btn btn-secondary px-5 py-3">
+                <Library size={17} />
+                استعراض المكتبة
+              </button>
+            )}
           </div>
         </div>
       </section>
