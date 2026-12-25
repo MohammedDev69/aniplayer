@@ -2,10 +2,12 @@ import { app, BrowserWindow, dialog, shell } from 'electron'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { openDatabase } from './db'
-import { registerIpc } from './ipc'
+import { broadcastDataChanged, registerIpc } from './ipc'
+import { PlayerManager } from './player'
 
 let db: DatabaseSync | null = null
 let mainWindow: BrowserWindow | null = null
+let player: PlayerManager | null = null
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
@@ -26,6 +28,8 @@ function createWindow(): void {
 
   mainWindow.on('closed', () => {
     mainWindow = null
+    // إغلاق النافذة الرئيسية ينهي جلسة المشغل أيضاً
+    player?.closeWindow()
   })
 
   // لا نوافذ جديدة داخل التطبيق: الروابط الخارجية تفتح في المتصفح.
@@ -50,7 +54,8 @@ async function start(): Promise<void> {
   if (process.platform === 'win32') app.setAppUserModelId('com.aniplayer.app')
   const dbPath = process.env['ANIPLAYER_DB_PATH'] || join(app.getPath('userData'), 'aniplayer.db')
   db = openDatabase(dbPath)
-  registerIpc(() => db!, dbPath)
+  player = new PlayerManager(() => db!, broadcastDataChanged)
+  registerIpc(() => db!, dbPath, player)
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -79,6 +84,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('will-quit', () => {
+    player?.dispose()
     db?.close()
     db = null
   })

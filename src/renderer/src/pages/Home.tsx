@@ -11,14 +11,18 @@ import {
   Sparkles,
   type LucideIcon,
 } from 'lucide-react'
-import type { AppInfo, LibraryStats } from '../../../shared/types'
+import type { AppInfo, ContinueItem, LibraryStats } from '../../../shared/types'
+import { Cover } from '../components/Cover'
+import { displayTitle, formatNumber, formatTime, unitLabel } from '../lib/format'
 
 interface HomePageProps {
   info: AppInfo | null
   stats: LibraryStats | null
   hasLibrary: boolean
+  continueItems: ContinueItem[]
   onAdd: () => void
   onBrowse: () => void
+  onContinue: (item: ContinueItem) => void
 }
 
 type StatKey = 'titles' | 'files' | 'inProgress' | 'completed'
@@ -48,7 +52,15 @@ const STEPS: { title: string; text: string; icon: LucideIcon }[] = [
   },
 ]
 
-export function HomePage({ info, stats, hasLibrary, onAdd, onBrowse }: HomePageProps) {
+export function HomePage({
+  info,
+  stats,
+  hasLibrary,
+  continueItems,
+  onAdd,
+  onBrowse,
+  onContinue,
+}: HomePageProps) {
   return (
     <div>
       <section className="relative overflow-hidden rounded-3xl border border-border bg-surface p-8">
@@ -86,6 +98,55 @@ export function HomePage({ info, stats, hasLibrary, onAdd, onBrowse }: HomePageP
           </div>
         </div>
       </section>
+
+      {continueItems.length > 0 && (
+        <section className="mt-6" data-testid="continue-watching">
+          <h3 className="text-lg font-bold">أكمل المشاهدة</h3>
+          <div className="mt-3 flex gap-4 overflow-x-auto pb-2">
+            {continueItems.map((item) => {
+              const fraction =
+                item.durationSec && item.durationSec > 0
+                  ? Math.min(100, Math.max(0, (item.positionSec / item.durationSec) * 100))
+                  : 0
+              const remaining = item.durationSec ? Math.max(0, item.durationSec - item.positionSec) : null
+              return (
+                <button
+                  key={`${item.titleId}-${item.number}`}
+                  type="button"
+                  data-testid="continue-card"
+                  data-number={item.number}
+                  onClick={() => onContinue(item)}
+                  className="group flex w-[340px] shrink-0 items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-right transition-colors hover:border-brand/50 hover:bg-surface-2/70"
+                >
+                  <div className="relative h-[88px] w-[62px] shrink-0 overflow-hidden rounded-xl border border-border">
+                    <Cover url={item.coverUrl} className="h-full w-full object-cover" iconSize={18} />
+                    <span className="absolute inset-0 grid place-items-center bg-black/35 opacity-0 transition-opacity group-hover:opacity-100">
+                      <Play size={20} className="fill-white text-white" />
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-1 text-sm font-bold">{displayTitle(item)}</p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {unitLabel(item.kind)} {formatNumber(item.number)}
+                      {remaining !== null ? ` • ${formatTime(remaining)} متبقية` : ''}
+                    </p>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2">
+                      <div
+                        className="h-full rounded-full bg-linear-to-l from-brand to-brand-2"
+                        style={{ width: `${fraction}%` }}
+                      />
+                    </div>
+                    <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-2">
+                      <Play size={12} className="fill-brand-2" />
+                      أكمل من {formatTime(item.positionSec)}
+                    </p>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
         {STAT_CARDS.map(({ key, label, icon: Icon, tint }) => (

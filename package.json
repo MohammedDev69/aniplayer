@@ -1,7 +1,7 @@
 {
   "name": "aniplayer",
   "productName": "AniPlayer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Local-first anime & manga library and player",
   "private": true,
   "main": "./out/main/index.js",
@@ -10,7 +10,8 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/shared/selfcheck.ts"
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/shared/selfcheck.ts",
+    "setup:mpv": "node scripts/setup-mpv.mjs"
   },
   "dependencies": {
     "@fontsource-variable/cairo": "^5.3.1",

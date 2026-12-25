@@ -1,5 +1,5 @@
-import { contextBridge, ipcRenderer } from 'electron'
-import type { Api } from '../shared/types'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import type { Api, PlayerState } from '../shared/types'
 
 const api: Api = {
   getAppInfo: () => ipcRenderer.invoke('app:info'),
@@ -22,6 +22,33 @@ const api: Api = {
 
   listLibrary: () => ipcRenderer.invoke('library:list'),
   getTitle: (titleId) => ipcRenderer.invoke('library:get', titleId),
+
+  startPlayer: (titleId, number) => ipcRenderer.invoke('player:start', titleId, number),
+  getPlayerState: () => ipcRenderer.invoke('player:state'),
+  onPlayerEvent: (callback) => {
+    const listener = (_event: IpcRendererEvent, state: PlayerState) => callback(state)
+    ipcRenderer.on('player:event', listener)
+    return () => {
+      ipcRenderer.removeListener('player:event', listener)
+    }
+  },
+  sendPlayerCommand: (command) => {
+    ipcRenderer.invoke('player:command', command).catch((error: unknown) => console.error(error))
+  },
+  playerWindowAction: (action) => {
+    ipcRenderer.invoke('player:window', action).catch((error: unknown) => console.error(error))
+  },
+  getMpvStatus: () => ipcRenderer.invoke('player:mpv-status'),
+
+  setProgress: (titleId, number, watched) => ipcRenderer.invoke('progress:set', titleId, number, watched),
+  getContinueWatching: () => ipcRenderer.invoke('library:continue'),
+  onDataChanged: (callback) => {
+    const listener = () => callback()
+    ipcRenderer.on('data:changed', listener)
+    return () => {
+      ipcRenderer.removeListener('data:changed', listener)
+    }
+  },
 }
 
 contextBridge.exposeInMainWorld('api', api)

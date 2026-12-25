@@ -7,7 +7,6 @@ import {
   FolderPlus,
   LoaderCircle,
   Pencil,
-  Play,
   Plus,
   RefreshCw,
   Trash2,
@@ -21,9 +20,9 @@ import {
   altTitle,
   displayTitle,
   errorMessage,
-  formatBytes,
   formatLabel,
   formatNumber,
+  formatTime,
   relationLabel,
   statusLabel,
   unitLabel,
@@ -52,7 +51,6 @@ export function TitlePage({
   const [detail, setDetail] = useState<TitleDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [selected, setSelected] = useState<number | null>(null)
   const [descExpanded, setDescExpanded] = useState(false)
   const [sourceModal, setSourceModal] = useState<SourceModalState>(null)
   const [confirmSourceId, setConfirmSourceId] = useState<number | null>(null)
@@ -61,43 +59,50 @@ export function TitlePage({
   const [rescanning, setRescanning] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const load = useCallback(
-    async (keepSelection: boolean) => {
-      try {
-        const data = await window.api.getTitle(titleId)
-        setDetail(data)
-        setError(null)
-        if (data) {
-          setSelected((prev) => {
-            if (keepSelection && prev !== null) {
-              const stillThere =
-                data.episodes.some((ep) => ep.number === prev && ep.status === 'available') ||
-                data.extras.includes(prev)
-              if (stillThere) return prev
-            }
-            return data.episodes.find((ep) => ep.status === 'available')?.number ?? data.extras[0] ?? null
-          })
-        }
-      } catch (err) {
-        setError(errorMessage(err))
-      } finally {
-        setLoading(false)
-      }
-    },
-    [titleId],
-  )
+  const load = useCallback(async () => {
+    try {
+      const data = await window.api.getTitle(titleId)
+      setDetail(data)
+      setError(null)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setLoading(false)
+    }
+  }, [titleId])
 
   useEffect(() => {
     setLoading(true)
     setDetail(null)
-    setSelected(null)
     setConfirmDelete(false)
     setConfirmSourceId(null)
     setSourceModal(null)
     setActionError(null)
     setDescExpanded(false)
-    void load(false)
+    void load()
   }, [load])
+
+  // تحديث تلقائي عند حفظ تقدم المشاهدة من المشغل أو العودة من نافذة المشغل
+  useEffect(() => {
+    const off = window.api.onDataChanged(() => {
+      void load()
+    })
+    function onFocus() {
+      void load()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => {
+      off()
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [load])
+
+  const progressByNumber = useMemo(() => {
+    const map = new Map<number, { positionSec: number; durationSec: number | null; finished: boolean }>()
+    if (!detail) return map
+    for (const prog of detail.progress) map.set(prog.number, prog)
+    return map
+  }, [detail])
 
   const filesByNumber = useMemo(() => {
     const map = new Map<number, EpisodeFile[]>()
@@ -125,12 +130,32 @@ export function TitlePage({
     setActionError(null)
     try {
       await window.api.rescan(titleId)
-      await load(true)
+      await load()
       onChanged()
     } catch (err) {
       setActionError(errorMessage(err))
     } finally {
       setRescanning(false)
+    }
+  }
+
+  async function handlePlay(number: number) {
+    setActionError(null)
+    try {
+      await window.api.startPlayer(titleId, number)
+    } catch (err) {
+      setActionError(errorMessage(err))
+    }
+  }
+
+  async function handleToggleWatched(number: number, watched: boolean) {
+    setActionError(null)
+    try {
+      await window.api.setProgress(titleId, number, watched)
+      await load()
+      onChanged()
+    } catch (err) {
+      setActionError(errorMessage(err))
     }
   }
 
@@ -140,7 +165,7 @@ export function TitlePage({
     try {
       await window.api.removeSource(sourceId)
       setConfirmSourceId(null)
-      await load(true)
+      await load()
       onChanged()
     } catch (err) {
       setActionError(errorMessage(err))
@@ -186,7 +211,7 @@ export function TitlePage({
 
   const unitWord = detail.kind === 'manga' ? 'الفصل' : 'الحلقة'
   const upcomingWord = detail.kind === 'manga' ? 'لم يُنشر بعد' : 'لم يُبث بعد'
-  const selectedFiles = selected !== null ? (filesByNumber.get(selected) ?? []) : []
+  const watchedCount = detail.progress.filter((prog) => prog.finished).length
 
   const chips = [
     detail.year ? String(detail.year) : null,
@@ -479,6 +504,11 @@ export function TitlePage({
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="me-1 text-lg font-extrabold">{unitPlural(detail.kind)}</h2>
           <span className="chip border-brand/30 text-brand-2">متاح {detail.counts.available}</span>
+          {watchedCount > 0 && (
+            <span className="chip border-emerald-400/30 text-emerald-300">
+              <CircleCheck size={13} /> مُشاهدة {watchedCount}
+            </span>
+          )}
           {detail.counts.missing > 0 && (
             <span className="chip border-amber-400/30 text-amber-300">
               <CircleAlert size={13} /> غير موجود {detail.counts.missing}
@@ -490,6 +520,9 @@ export function TitlePage({
             </span>
           )}
         </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted">
+          اضغط على أي {unitWord} متاحة للتشغيل عبر المشغل، أو استخدم زر ✓ لتعليمها كمُشاهدة يدوياً.
+        </p>
 
         {detail.episodes.length === 0 ? (
           <p className="mt-4 rounded-2xl border border-dashed border-border bg-surface/50 p-6 text-center text-sm leading-relaxed text-muted">
@@ -504,24 +537,66 @@ export function TitlePage({
           >
             {detail.episodes.map((episode) => {
               if (episode.status === 'available') {
-                const isSelected = selected === episode.number
+                const prog = progressByNumber.get(episode.number)
+                const finished = prog?.finished ?? false
+                const fraction =
+                  prog && !prog.finished && prog.durationSec && prog.durationSec > 0
+                    ? Math.min(1, prog.positionSec / prog.durationSec)
+                    : 0
+                const fileNames = (filesByNumber.get(episode.number) ?? []).map((file) => file.fileName)
                 return (
-                  <button
-                    key={episode.number}
-                    type="button"
-                    data-status="available"
-                    data-number={episode.number}
-                    onClick={() => setSelected(episode.number)}
-                    className={
-                      'flex h-[68px] flex-col items-center justify-center rounded-xl border transition-colors ' +
-                      (isSelected
-                        ? 'border-brand-2 bg-brand/25 ring-2 ring-brand/35'
-                        : 'border-brand/30 bg-brand/10 hover:bg-brand/20')
-                    }
-                  >
-                    <span className="text-base font-extrabold tabular-nums">{formatNumber(episode.number)}</span>
-                    <span className="mt-0.5 text-[10px] font-semibold text-brand-2">متاح</span>
-                  </button>
+                  <div key={episode.number} className="group relative">
+                    <button
+                      type="button"
+                      data-status="available"
+                      data-number={episode.number}
+                      data-finished={finished ? '1' : '0'}
+                      data-progress={fraction > 0 ? fraction.toFixed(3) : undefined}
+                      onClick={() => void handlePlay(episode.number)}
+                      title={
+                        fileNames.length > 0
+                          ? `${unitWord} ${formatNumber(episode.number)} — تشغيل\n${fileNames.join('\n')}`
+                          : `${unitWord} ${formatNumber(episode.number)} — تشغيل`
+                      }
+                      className={
+                        'relative flex h-[68px] w-full flex-col items-center justify-center overflow-hidden rounded-xl border transition-colors ' +
+                        (finished
+                          ? 'border-emerald-400/35 bg-emerald-400/10 hover:bg-emerald-400/20'
+                          : 'border-brand/30 bg-brand/10 hover:border-brand/60 hover:bg-brand/20')
+                      }
+                    >
+                      <span className="text-base font-extrabold tabular-nums">{formatNumber(episode.number)}</span>
+                      <span
+                        className={
+                          'mt-0.5 text-[10px] font-semibold ' + (finished ? 'text-emerald-300' : 'text-brand-2')
+                        }
+                      >
+                        {finished ? 'مُشاهدة' : fraction > 0 ? 'متابعة' : 'متاح'}
+                      </span>
+                      {fraction > 0 && (
+                        <span className="absolute inset-x-2 bottom-1.5 h-1 overflow-hidden rounded-full bg-white/15">
+                          <span
+                            className="block h-full rounded-full bg-brand-2"
+                            style={{ width: `${fraction * 100}%` }}
+                          />
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={finished ? 'إلغاء تعليم المشاهدة' : 'تعليم كمُشاهدة'}
+                      title={finished ? 'إلغاء تعليم المشاهدة' : 'تعليم كمُشاهدة'}
+                      onClick={() => void handleToggleWatched(episode.number, !finished)}
+                      className={
+                        'absolute -start-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full border transition-all ' +
+                        (finished
+                          ? 'border-emerald-300/60 bg-emerald-500 text-emerald-950'
+                          : 'border-border bg-surface text-muted/60 opacity-0 hover:border-emerald-400/50 hover:text-emerald-300 group-hover:opacity-100 focus-visible:opacity-100')
+                      }
+                    >
+                      <CircleCheck size={14} />
+                    </button>
+                  </div>
                 )
               }
               if (episode.status === 'missing') {
@@ -565,58 +640,15 @@ export function TitlePage({
                   key={extra}
                   type="button"
                   data-extra={extra}
-                  onClick={() => setSelected(extra)}
-                  className={
-                    'flex h-[68px] w-[82px] flex-col items-center justify-center rounded-xl border transition-colors ' +
-                    (selected === extra
-                      ? 'border-brand-2 bg-brand/25 ring-2 ring-brand/35'
-                      : 'border-brand/30 bg-brand/10 hover:bg-brand/20')
-                  }
+                  onClick={() => void handlePlay(extra)}
+                  title={`${unitWord} ${formatNumber(extra)} — تشغيل`}
+                  className="flex h-[68px] w-[82px] flex-col items-center justify-center rounded-xl border border-brand/30 bg-brand/10 transition-colors hover:border-brand/60 hover:bg-brand/20"
                 >
                   <span className="text-base font-extrabold tabular-nums">{formatNumber(extra)}</span>
                   <span className="mt-0.5 text-[10px] font-semibold text-brand-2">إضافي</span>
                 </button>
               ))}
             </div>
-          </div>
-        )}
-
-        {/* تفاصيل الحلقة المختارة */}
-        {selected !== null && selectedFiles.length > 0 && (
-          <div className="mt-5 rounded-2xl border border-border bg-surface p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-extrabold">
-                {unitWord} {formatNumber(selected)}
-              </h3>
-              {selectedFiles.length > 1 && (
-                <span className="text-[11px] font-semibold text-amber-300">
-                  أكثر من ملف يطابق نفس الرقم
-                </span>
-              )}
-            </div>
-            <ul className="mt-3 space-y-2.5">
-              {selectedFiles.map((file) => (
-                <li key={file.id} className="rounded-xl border border-border/70 bg-surface-2/50 p-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <p
-                      dir="ltr"
-                      title={file.fileName}
-                      className="min-w-0 flex-1 truncate text-right text-xs font-semibold"
-                    >
-                      {file.fileName}
-                    </p>
-                    <span className="chip shrink-0 px-2.5 py-0.5 text-[10px]">{formatBytes(file.sizeBytes)}</span>
-                  </div>
-                  <p dir="ltr" title={file.path} className="mt-1 truncate text-right text-[11px] text-muted/80">
-                    {file.path}
-                  </p>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 flex items-center gap-2 text-[11px] text-muted">
-              <Play size={13} className="text-brand-2" />
-              التشغيل عبر mpv سيُضاف في المرحلة الثانية.
-            </p>
           </div>
         )}
 
@@ -642,7 +674,7 @@ export function TitlePage({
               onSubmit={async (source) => {
                 await window.api.addSource(titleId, source)
                 setSourceModal(null)
-                await load(true)
+                await load()
                 onChanged()
               }}
             />
@@ -667,7 +699,7 @@ export function TitlePage({
                   numberOffset: source.numberOffset,
                 })
                 setSourceModal(null)
-                await load(true)
+                await load()
                 onChanged()
               }}
             />

@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { AppInfo, LibraryStats, MediaKind, PageId, TitleSummary } from '../../shared/types'
+import type { AppInfo, ContinueItem, LibraryStats, MediaKind, PageId, TitleSummary } from '../../shared/types'
 import { AddTitleModal } from './components/AddTitleModal'
 import { Sidebar } from './components/Sidebar'
 import { HomePage } from './pages/Home'
@@ -27,6 +27,7 @@ export default function App() {
   const [info, setInfo] = useState<AppInfo | null>(null)
   const [stats, setStats] = useState<LibraryStats | null>(null)
   const [library, setLibrary] = useState<TitleSummary[]>([])
+  const [continueItems, setContinueItems] = useState<ContinueItem[]>([])
   const [libraryLoading, setLibraryLoading] = useState(true)
   const [selectedTitleId, setSelectedTitleId] = useState<number | null>(null)
   const [addModal, setAddModal] = useState<AddModalState | null>(null)
@@ -35,15 +36,28 @@ export default function App() {
 
   const reloadLibrary = useCallback(async () => {
     try {
-      const [list, statsRes] = await Promise.all([window.api.listLibrary(), window.api.getStats()])
+      const [list, statsRes, continueRes] = await Promise.all([
+        window.api.listLibrary(),
+        window.api.getStats(),
+        window.api.getContinueWatching(),
+      ])
       setLibrary(list)
       setStats(statsRes)
+      setContinueItems(continueRes)
     } catch (error) {
       console.error('فشل تحميل المكتبة', error)
     } finally {
       setLibraryLoading(false)
     }
   }, [])
+
+  // تحديث الإحصائيات وقائمة "أكمل المشاهدة" عند حفظ تقدم جديد من المشغل
+  useEffect(() => {
+    const off = window.api.onDataChanged(() => {
+      void reloadLibrary()
+    })
+    return off
+  }, [reloadLibrary])
 
   useEffect(() => {
     let cancelled = false
@@ -89,6 +103,14 @@ export default function App() {
   function handleDeleted() {
     setSelectedTitleId(null)
     void reloadLibrary()
+  }
+
+  async function handleContinue(item: ContinueItem) {
+    try {
+      await window.api.startPlayer(item.titleId, item.number)
+    } catch (error) {
+      console.error('فشل بدء التشغيل', error)
+    }
   }
 
   async function handleRescanAll() {
@@ -155,8 +177,10 @@ export default function App() {
                 info={info}
                 stats={stats}
                 hasLibrary={library.length > 0}
+                continueItems={continueItems}
                 onAdd={() => setAddModal({ kind: 'anime' })}
                 onBrowse={() => navigate('anime')}
+                onContinue={(item) => void handleContinue(item)}
               />
             ) : page === 'anime' || page === 'manga' ? (
               <LibraryPage

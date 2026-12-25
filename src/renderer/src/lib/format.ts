@@ -73,6 +73,18 @@ export function formatNumber(n: number): string {
   return String(n)
 }
 
+/** يحوّل الثواني إلى mm:ss أو h:mm:ss. */
+export function formatTime(totalSeconds: number): string {
+  const safe = Number.isFinite(totalSeconds) ? Math.max(0, Math.floor(totalSeconds)) : 0
+  const hours = Math.floor(safe / 3600)
+  const minutes = Math.floor((safe % 3600) / 60)
+  const seconds = safe % 60
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  }
+  return `${minutes}:${String(seconds).padStart(2, '0')}`
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes >= 1_073_741_824) return `${(bytes / 1_073_741_824).toFixed(2)} GB`
   if (bytes >= 1_048_576) return `${Math.round(bytes / 1_048_576)} MB`

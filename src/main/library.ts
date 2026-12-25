@@ -2,6 +2,7 @@ import { basename } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { computeAvailability } from '../shared/availability'
 import type {
+  ContinueItem,
   EpisodeFile,
   MediaDetailsBase,
   MediaKind,
@@ -11,6 +12,7 @@ import type {
   SourceInput,
   TitleDetail,
   TitleSummary,
+  UnitProgress,
 } from '../shared/types'
 import { listVideoFiles, matchVideos } from './scanner'
 
@@ -395,7 +397,105 @@ export function getTitleDetail(db: DatabaseSync, titleId: number): TitleDetail |
     episodes: availability.episodes,
     extras: availability.extras,
     counts: availability.counts,
+    progress: loadProgress(db, titleId),
   }
+}
+
+function loadProgress(db: DatabaseSync, titleId: number): UnitProgress[] {
+  const rows = db
+    .prepare(
+      'SELECT number, position_sec, duration_sec, finished_at FROM progress WHERE title_id = ? ORDER BY number',
+    )
+    .all(titleId) as unknown as {
+    number: number
+    position_sec: number
+    duration_sec: number | null
+    finished_at: string | null
+  }[]
+  return rows.map((row) => ({
+    number: row.number,
+    positionSec: row.position_sec,
+    durationSec: row.duration_sec,
+    finished: row.finished_at !== null,
+  }))
+}
+
+/** حفظ تقدم التشغيل. الحلقة المُشاهدة تبقى مُشاهدة حتى لو أُعيد تشغيلها لاحقاً. */
+export function savePlaybackProgress(
+  db: DatabaseSync,
+  titleId: number,
+  number: number,
+  positionSec: number,
+  durationSec: number | null,
+  finished: boolean,
+): void {
+  const position = finished ? 0 : Math.max(0, positionSec)
+  const duration = durationSec !== null && durationSec > 0 ? durationSec : null
+  db.prepare(
+    `INSERT INTO progress (title_id, number, position_sec, duration_sec, finished_at, updated_at)
+     VALUES (?, ?, ?, ?, CASE WHEN ? = 1 THEN datetime('now') ELSE NULL END, datetime('now'))
+     ON CONFLICT(title_id, number) DO UPDATE SET
+       position_sec = CASE WHEN progress.finished_at IS NOT NULL OR excluded.finished_at IS NOT NULL THEN 0 ELSE excluded.position_sec END,
+       duration_sec = COALESCE(excluded.duration_sec, progress.duration_sec),
+       finished_at = COALESCE(progress.finished_at, excluded.finished_at),
+       updated_at = datetime('now')`,
+  ).run(titleId, number, position, duration, finished ? 1 : 0)
+}
+
+/** تعليم/إلغاء تعليم حلقة كمُشاهدة يدوياً. */
+export function setWatched(db: DatabaseSync, titleId: number, number: number, watched: boolean): void {
+  if (watched) {
+    db.prepare(
+      `INSERT INTO progress (title_id, number, position_sec, duration_sec, finished_at, updated_at)
+       VALUES (?, ?, 0, NULL, datetime('now'), datetime('now'))
+       ON CONFLICT(title_id, number) DO UPDATE SET
+         position_sec = 0, finished_at = datetime('now'), updated_at = datetime('now')`,
+    ).run(titleId, number)
+  } else {
+    db.prepare(
+      `UPDATE progress SET finished_at = NULL, position_sec = 0, updated_at = datetime('now')
+       WHERE title_id = ? AND number = ?`,
+    ).run(titleId, number)
+  }
+}
+
+export function getContinueWatching(db: DatabaseSync): ContinueItem[] {
+  const rows = db
+    .prepare(
+      `SELECT p.title_id, p.number, p.position_sec, p.duration_sec, p.updated_at,
+              t.anilist_id, t.kind, t.title_romaji, t.title_english, t.title_native, t.cover_url, t.format
+       FROM progress p JOIN titles t ON t.id = p.title_id
+       WHERE p.finished_at IS NULL AND p.position_sec > 5
+       ORDER BY p.updated_at DESC, p.title_id DESC LIMIT 12`,
+    )
+    .all() as unknown as {
+    title_id: number
+    number: number
+    position_sec: number
+    duration_sec: number | null
+    updated_at: string
+    anilist_id: number
+    kind: MediaKind
+    title_romaji: string | null
+    title_english: string | null
+    title_native: string | null
+    cover_url: string | null
+    format: string | null
+  }[]
+  return rows.map((row) => ({
+    titleId: row.title_id,
+    anilistId: row.anilist_id,
+    kind: row.kind,
+    titleRomaji: row.title_romaji,
+    titleEnglish: row.title_english,
+    titleNative: row.title_native,
+    coverUrl: row.cover_url,
+    format: row.format,
+    number: row.number,
+    positionSec: row.position_sec,
+    durationSec: row.duration_sec,
+    updatedAt: row.updated_at,
+  }))
 }
 
 export function listLibrary(db: DatabaseSync): TitleSummary[] {

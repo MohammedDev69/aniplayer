@@ -1,0 +1,75 @@
+/* نافذة المشغل شفافة ليظهر فيديو mpv خلف طبقة التحكم */
+html,
+body,
+#root {
+  background: transparent !important;
+}
+
+body {
+  overflow: hidden;
+}
+
+.player-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+}
+
+.player-root.hide-cursor,
+.player-root.hide-cursor * {
+  cursor: none;
+}
+
+.seek-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+  direction: ltr;
+}
+
+.seek-range::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #c084fc var(--progress, 0%),
+    rgba(255, 255, 255, 0.25) var(--progress, 0%)
+  );
+}
+
+.seek-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 10px rgba(192, 132, 252, 0.95);
+}
+
+.seek-range:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.seek-range.vol {
+  height: 16px;
+}
+
+.seek-range.vol::-webkit-slider-runnable-track {
+  height: 4px;
+}
+
+.seek-range.vol::-webkit-slider-thumb {
+  width: 11px;
+  height: 11px;
+  margin-top: -3.5px;
+}
+
+.drawer-scroll::-webkit-scrollbar {
+  width: 6px;
+}

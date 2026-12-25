@@ -177,6 +177,29 @@ export interface TitleDetail {
   episodes: EpisodeSlot[]
   extras: number[]
   counts: { available: number; missing: number; upcoming: number }
+  progress: UnitProgress[]
+}
+
+export interface UnitProgress {
+  number: number
+  positionSec: number
+  durationSec: number | null
+  finished: boolean
+}
+
+export interface ContinueItem {
+  titleId: number
+  anilistId: number
+  kind: MediaKind
+  titleRomaji: string | null
+  titleEnglish: string | null
+  titleNative: string | null
+  coverUrl: string | null
+  format: string | null
+  number: number
+  positionSec: number
+  durationSec: number | null
+  updatedAt: string
 }
 
 // ===== Preview =====
@@ -212,6 +235,75 @@ export interface PreviewInput {
   numberOffset?: number
 }
 
+// ===== Player =====
+
+export interface PlayerTrack {
+  id: number
+  title: string | null
+  lang: string | null
+  codec: string | null
+  external: boolean
+  selected: boolean
+}
+
+export interface PlayerEpisodeRef {
+  number: number
+  status: EpisodeStatus
+  finished: boolean
+  positionSec: number
+  durationSec: number | null
+}
+
+export type PlayerStatus = 'starting' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'
+export type PlayerErrorCode = 'mpv-missing' | 'mpv-failed' | 'load-failed'
+
+export interface PlayerState {
+  seq: number
+  active: boolean
+  status: PlayerStatus
+  titleId: number | null
+  kind: MediaKind
+  titleName: string
+  number: number | null
+  fileName: string | null
+  position: number
+  duration: number | null
+  paused: boolean
+  volume: number
+  muted: boolean
+  audioTracks: PlayerTrack[]
+  subTracks: PlayerTrack[]
+  episodes: PlayerEpisodeRef[]
+  nextNumber: number | null
+  prevNumber: number | null
+  autoNext: boolean
+  fullscreen: boolean
+  error: string | null
+  errorCode: PlayerErrorCode | null
+  resumedFrom: number | null
+}
+
+export type PlayerCommand =
+  | { type: 'toggle-pause' }
+  | { type: 'seek'; position: number }
+  | { type: 'seek-by'; delta: number }
+  | { type: 'set-volume'; volume: number }
+  | { type: 'toggle-mute' }
+  | { type: 'set-audio'; id: number }
+  | { type: 'set-sub'; id: number | null }
+  | { type: 'next' }
+  | { type: 'prev' }
+  | { type: 'play-episode'; number: number }
+  | { type: 'replay' }
+  | { type: 'set-auto-next'; enabled: boolean }
+
+export type PlayerWindowAction = 'minimize' | 'close' | 'toggle-fullscreen'
+
+export interface MpvStatus {
+  path: string | null
+  source: 'setting' | 'env' | 'bundled' | 'path' | null
+}
+
 // ===== IPC API =====
 
 export interface Api {
@@ -238,4 +330,15 @@ export interface Api {
 
   listLibrary(): Promise<TitleSummary[]>
   getTitle(titleId: number): Promise<TitleDetail | null>
+
+  startPlayer(titleId: number, number: number): Promise<void>
+  getPlayerState(): Promise<PlayerState | null>
+  onPlayerEvent(callback: (state: PlayerState) => void): () => void
+  sendPlayerCommand(command: PlayerCommand): void
+  playerWindowAction(action: PlayerWindowAction): void
+  getMpvStatus(): Promise<MpvStatus>
+
+  setProgress(titleId: number, number: number, watched: boolean): Promise<void>
+  getContinueWatching(): Promise<ContinueItem[]>
+  onDataChanged(callback: () => void): () => void
 }

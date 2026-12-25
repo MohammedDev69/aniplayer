@@ -7,6 +7,7 @@ import type {
   MediaDetails,
   MediaDetailsBase,
   MediaKind,
+  PlayerCommand,
   PreviewInput,
   RelationBase,
   RelationInfo,
@@ -19,14 +20,17 @@ import {
   addSource,
   addTitleFromDetails,
   findLibraryEntry,
+  getContinueWatching,
   getTitleDetail,
   listLibrary,
   removeSource,
   removeTitle,
   rescanAll,
   rescanTitle,
+  setWatched,
   updateSource,
 } from './library'
+import type { PlayerManager } from './player'
 import { previewSource } from './scanner'
 
 const SETTING_KEY = /^[a-zA-Z0-9_.-]{1,64}$/
@@ -55,9 +59,52 @@ function asInt(value: unknown, label: string, min: number, max: number): number 
   return value
 }
 
+/** إبلاغ كل النوافذ بأن بيانات المكتبة/التقدم تغيّرت. */
+export function broadcastDataChanged(): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send('data:changed')
+  }
+}
+
+function asNumber(value: unknown, label: string, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+    fail(`${label} غير صالح.`)
+  }
+  return value
+}
+
 function asKind(value: unknown): MediaKind {
   if (value !== 'anime' && value !== 'manga') fail('نوع العمل غير صالح.')
   return value
+}
+
+function asPlayerCommand(raw: unknown): PlayerCommand {
+  const v = asRecord(raw, 'أمر المشغل')
+  switch (v.type) {
+    case 'toggle-pause':
+    case 'toggle-mute':
+    case 'next':
+    case 'prev':
+    case 'replay':
+      return { type: v.type }
+    case 'seek':
+      return { type: 'seek', position: asNumber(v.position, 'الموضع', 0, 1_000_000) }
+    case 'seek-by':
+      return { type: 'seek-by', delta: asNumber(v.delta, 'المقدار', -3600, 3600) }
+    case 'set-volume':
+      return { type: 'set-volume', volume: asInt(v.volume, 'مستوى الصوت', 0, 100) }
+    case 'set-audio':
+      return { type: 'set-audio', id: asInt(v.id, 'المسار', 0, 1000) }
+    case 'set-sub':
+      return { type: 'set-sub', id: v.id === null ? null : asInt(v.id, 'المسار', 0, 1000) }
+    case 'play-episode':
+      return { type: 'play-episode', number: asNumber(v.number, 'رقم الحلقة', 0, 100_000) }
+    case 'set-auto-next':
+      if (typeof v.enabled !== 'boolean') fail('قيمة التشغيل التلقائي غير صالحة.')
+      return { type: 'set-auto-next', enabled: v.enabled }
+    default:
+      fail('أمر مشغل غير معروف.')
+  }
 }
 
 function asFolderPath(value: unknown): string {
@@ -97,7 +144,7 @@ function asSourceInput(value: unknown): SourceInput {
   }
 }
 
-export function registerIpc(getDb: () => DatabaseSync, dbPath: string): void {
+export function registerIpc(getDb: () => DatabaseSync, dbPath: string, player: PlayerManager): void {
   const detailsCache = new Map<string, MediaDetailsBase>()
 
   async function loadDetails(anilistId: number, kind: MediaKind): Promise<MediaDetailsBase> {
@@ -230,4 +277,37 @@ export function registerIpc(getDb: () => DatabaseSync, dbPath: string): void {
   ipcMain.handle('library:get', (_event, rawTitleId: unknown) => {
     return getTitleDetail(getDb(), asInt(rawTitleId, 'معرّف العمل', 1, MAX_ID))
   })
+
+  // ===== المشغل والتقدم =====
+
+  ipcMain.handle('player:start', async (_event, rawTitleId: unknown, rawNumber: unknown) => {
+    const titleId = asInt(rawTitleId, 'معرّف العمل', 1, MAX_ID)
+    const number = asNumber(rawNumber, 'رقم الحلقة', 0, 100_000)
+    await player.start(titleId, number)
+  })
+
+  ipcMain.handle('player:state', () => player.getState())
+
+  ipcMain.handle('player:command', (_event, rawCommand: unknown) => {
+    player.command(asPlayerCommand(rawCommand))
+  })
+
+  ipcMain.handle('player:window', (_event, rawAction: unknown) => {
+    if (rawAction !== 'minimize' && rawAction !== 'close' && rawAction !== 'toggle-fullscreen') {
+      fail('إجراء نافذة غير صالح.')
+    }
+    player.windowAction(rawAction)
+  })
+
+  ipcMain.handle('player:mpv-status', () => player.getMpvStatus())
+
+  ipcMain.handle('progress:set', (_event, rawTitleId: unknown, rawNumber: unknown, rawWatched: unknown) => {
+    const titleId = asInt(rawTitleId, 'معرّف العمل', 1, MAX_ID)
+    const number = asNumber(rawNumber, 'رقم الحلقة', 0, 100_000)
+    if (typeof rawWatched !== 'boolean') fail('قيمة حالة المشاهدة غير صالحة.')
+    setWatched(getDb(), titleId, number, rawWatched)
+    broadcastDataChanged()
+  })
+
+  ipcMain.handle('library:continue', () => getContinueWatching(getDb()))
 }
