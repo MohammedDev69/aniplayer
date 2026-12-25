@@ -63,7 +63,7 @@ last_effective = مكتمل: total_units من AniList (أو تعديل المس�
 
 - **نافذة المشغل:** `BrowserWindow` شفافة بدون إطار (`transparent: true, frame: false`) + `mpv --wid=<HWND>` يرسم الفيديو خلف طبقة HTML؛ الأزرار والقوائم ودرج الحلقات كلها HTML فوق الفيديو.
 - **اكتشاف mpv:** `ANIPLAYER_MPV_PATH` ← إعداد `mpv.path` ← `vendor/mpv/mpv.exe` (أو `resources/mpv` عند التغليف) ← `PATH`. أمر التنزيل: `npm run setup:mpv`.
-- **خيارات mpv:** `--no-config --idle=yes --force-window=yes --keep-open=yes --osc=no --osd-level=0 --hwdec=auto-safe --slang=ara,ar,eng,en --alang=jpn,ja --audio-client-name=AniPlayer`.
+- **خيارات mpv:** `--no-config --idle=yes --force-window=yes --keep-open=yes --osc=no --osd-level=0 --hwdec=no --slang=ara,ar,eng,en --alang=jpn,ja --audio-client-name=AniPlayer`. (فك الترميز برمجياً لأن hwdec تسبّب في تعليق نادر بعد seek سريع على كروت الرسوميات القديمة).
 - **الاستكمال:** `loadfile <file> replace -1 start=<seconds>` عند وجود توقف بين 5 ثوانٍ و90% من الحلقة. (ملاحظة: `set_property start` لا يعمل وقت التشغيل).
 - **الحفظ:** كل 5 ثوانٍ أثناء التشغيل، وعند الإيقاف المؤقت، وتغيير الحلقة، وإغلاق النافذة، والنهاية. «مُشاهدة» عند تجاوز 90% أو بلوغ النهاية، ولا تُلغى تلقائياً عند إعادة المشاهدة.
 - **النهاية:** عند `eof-reached=true` تُعلَّم الحلقة وتُنتقل تلقائياً لأول حلقة متاحة تالية (إن كان «التالية تلقائياً» مفعّلاً)، وإلا تظهر شاشة «انتهت الحلقة» بزر الحلقة التالية/إعادة.

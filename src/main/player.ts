@@ -376,7 +376,8 @@ export class PlayerManager {
       '--keep-open=yes',
       '--osc=no',
       '--osd-level=0',
-      '--hwdec=auto-safe',
+      // فك الترميز برمجياً: أكثر استقراراً من dxva2/d3d11va على كروت الرسوميات القديمة (تعليق بعد seek سريع)
+      '--hwdec=no',
       `--wid=${hwnd}`,
       '--no-terminal',
       '--msg-level=all=error',
