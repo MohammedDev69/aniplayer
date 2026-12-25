@@ -104,7 +104,7 @@ last_effective = مكتمل: total_units من AniList (أو تعديل المس�
   - الإنتاج: `script-src 'self'` (بدون `unsafe-inline`)، `connect-src 'self'`، `object-src 'none'`، `base-uri 'none'`، `form-action 'none'`، و`style-src 'self' 'unsafe-inline'` (أنماط React/المؤشرات المضمنة).
   - `img-src` حسب الصفحة: التطبيق `'self' data: https:` (أغلفة AniList)، المشغل `'self' data:`، القارئ `'self' data: anireader:`.
   - التطوير فقط: `'unsafe-inline'` للسكربتات و`ws: http://localhost:*` للاتصال (Vite HMR).
-- **الأيقونة:** `build/icon.png` (512) و`build/icon.ico` (256) مولّدتان من تصميم واحد (مربع بنفسجي متدرج مع مثلث تشغيل)؛ تُستخدمان لنوافذ التطبيق/القارئ ونافذة المثبت واختصاراته، وتُضمَّن `resources/icon.png` للتشغيل المجمّع.
+- **الأيقونة:** `build/icon.png` (512) و`build/icon.ico` (متعدد الدقات: 16/24/32/48/64/128/256) مولّدتان من تصميم واحد (خلفية سديم بنفسجية داكنة، حلقة فضية معدنية تحيط بمثلث تشغيل بتوهج أرجواني)؛ تُستخدمان لنوافذ التطبيق/القارئ وملف exe والمثبت واختصاراته، وتُضمَّن `resources/icon.png` للتشغيل المجمّع.
 - **التغليف (`electron-builder.yml`):**
   - `appId: com.aniplayer.app`، `productName: AniPlayer`، x64، مثبت **NSIS** مساعد (`oneClick: false`, `perMachine: false`, `allowToChangeInstallationDirectory: true`) باسم `AniPlayer-Setup-${version}.exe`، مع اختصارات سطح المكتب وقائمة ابدأ.
   - `extraResources`: `vendor/mpv` → `resources/mpv` (mpv.exe + mpv.com + d3dcompiler_43.dll) و`build/icon.png` → `resources/icon.png`؛ الكود داخل `app.asar` (fflate تُحزَّم ضمن node_modules).
