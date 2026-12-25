@@ -1,7 +1,7 @@
 {
   "name": "aniplayer",
   "productName": "AniPlayer",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Local-first anime & manga library and player",
   "private": true,
   "main": "./out/main/index.js",

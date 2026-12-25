@@ -128,6 +128,28 @@ export interface EpisodeFile {
   numberTo: number
 }
 
+export interface SeriesEntry {
+  id: number
+  anilistId: number
+  titleRomaji: string | null
+  titleEnglish: string | null
+  titleNative: string | null
+  year: number | null
+  format: string | null
+  kind: MediaKind
+}
+
+export interface TitleMarks {
+  introStart: number | null
+  introEnd: number | null
+}
+
+export interface TitlePrefs {
+  audioKey: string | null
+  /** null = تلقائي، 'off' = إيقاف الترجمة، غير ذلك = مفتاح المسار (اللغة/الاسم) */
+  subKey: string | null
+}
+
 export interface TitleSummary {
   id: number
   anilistId: number
@@ -147,6 +169,8 @@ export interface TitleSummary {
   missing: number
   upcoming: number
   extras: number
+  /** عدد أعمال السلسلة الموجودة في المكتبة (المرتبطة بعلاقات PREQUEL/SEQUEL) */
+  seriesCount: number
 }
 
 export interface TitleDetail {
@@ -178,6 +202,9 @@ export interface TitleDetail {
   extras: number[]
   counts: { available: number; missing: number; upcoming: number }
   progress: UnitProgress[]
+  /** كل أعمال السلسلة الموجودة في المكتبة مرتبة زمنياً (للتنقل بين المواسم) */
+  series: SeriesEntry[]
+  marks: TitleMarks
 }
 
 export interface UnitProgress {
@@ -277,6 +304,8 @@ export interface PlayerState {
   nextNumber: number | null
   prevNumber: number | null
   autoNext: boolean
+  autoSkipIntro: boolean
+  marks: TitleMarks
   fullscreen: boolean
   error: string | null
   errorCode: PlayerErrorCode | null
@@ -296,6 +325,8 @@ export type PlayerCommand =
   | { type: 'play-episode'; number: number }
   | { type: 'replay' }
   | { type: 'set-auto-next'; enabled: boolean }
+  | { type: 'set-auto-skip-intro'; enabled: boolean }
+  | { type: 'set-marks'; introStart: number | null; introEnd: number | null }
 
 export type PlayerWindowAction = 'minimize' | 'close' | 'toggle-fullscreen'
 

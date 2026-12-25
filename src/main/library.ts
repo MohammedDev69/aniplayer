@@ -8,9 +8,12 @@ import type {
   MediaKind,
   RelationBase,
   RelationInfo,
+  SeriesEntry,
   SourceInfo,
   SourceInput,
   TitleDetail,
+  TitleMarks,
+  TitlePrefs,
   TitleSummary,
   UnitProgress,
 } from '../shared/types'
@@ -398,7 +401,112 @@ export function getTitleDetail(db: DatabaseSync, titleId: number): TitleDetail |
     extras: availability.extras,
     counts: availability.counts,
     progress: loadProgress(db, titleId),
+    series: seriesMembers(db, titleId),
+    marks: getMarks(db, titleId),
   }
+}
+
+interface SeriesRow {
+  id: number
+  anilist_id: number
+  title_romaji: string | null
+  title_english: string | null
+  title_native: string | null
+  start_year: number | null
+  format: string | null
+  kind: MediaKind
+}
+
+/** كل أعمال السلسلة الموجودة في المكتبة (متصلة عبر علاقات PREQUEL/SEQUEL) مرتبة زمنياً. */
+function seriesMembers(db: DatabaseSync, titleId: number): SeriesEntry[] {
+  const rows = db
+    .prepare('SELECT id, anilist_id, title_romaji, title_english, title_native, start_year, format, kind FROM titles')
+    .all() as unknown as SeriesRow[]
+  const byId = new Map<number, SeriesRow>()
+  const byAnilist = new Map<number, SeriesRow>()
+  for (const row of rows) {
+    byId.set(row.id, row)
+    byAnilist.set(row.anilist_id, row)
+  }
+  const forward = db.prepare(
+    "SELECT related_anilist_id FROM title_relations WHERE title_id = ? AND relation_type IN ('PREQUEL', 'SEQUEL')",
+  )
+  const reverse = db.prepare(
+    `SELECT t.id AS id FROM title_relations rt JOIN titles t ON t.id = rt.title_id
+     WHERE rt.related_anilist_id = ? AND rt.relation_type IN ('PREQUEL', 'SEQUEL')`,
+  )
+  const visited = new Set<number>()
+  const queue = [titleId]
+  const members: SeriesRow[] = []
+  while (queue.length > 0) {
+    const id = queue.pop()!
+    if (visited.has(id)) continue
+    visited.add(id)
+    const me = byId.get(id)
+    if (!me) continue
+    members.push(me)
+    const forwardRows = forward.all(id) as unknown as { related_anilist_id: number }[]
+    for (const rel of forwardRows) {
+      const lib = byAnilist.get(rel.related_anilist_id)
+      if (lib && !visited.has(lib.id)) queue.push(lib.id)
+    }
+    const reverseRows = reverse.all(me.anilist_id) as unknown as { id: number }[]
+    for (const rel of reverseRows) {
+      if (!visited.has(rel.id)) queue.push(rel.id)
+    }
+  }
+  members.sort((a, b) => (a.start_year ?? 9999) - (b.start_year ?? 9999) || a.id - b.id)
+  return members.map((row) => ({
+    id: row.id,
+    anilistId: row.anilist_id,
+    titleRomaji: row.title_romaji,
+    titleEnglish: row.title_english,
+    titleNative: row.title_native,
+    year: row.start_year,
+    format: row.format,
+    kind: row.kind,
+  }))
+}
+
+export function getMarks(db: DatabaseSync, titleId: number): TitleMarks {
+  const row = db.prepare('SELECT intro_start, intro_end FROM title_marks WHERE title_id = ?').get(titleId) as
+    | { intro_start: number | null; intro_end: number | null }
+    | undefined
+  return { introStart: row?.intro_start ?? null, introEnd: row?.intro_end ?? null }
+}
+
+export function saveMarks(db: DatabaseSync, titleId: number, marks: TitleMarks): void {
+  if (marks.introStart === null && marks.introEnd === null) {
+    db.prepare('DELETE FROM title_marks WHERE title_id = ?').run(titleId)
+    return
+  }
+  db.prepare(
+    `INSERT INTO title_marks (title_id, intro_start, intro_end, updated_at)
+     VALUES (?, ?, ?, datetime('now'))
+     ON CONFLICT(title_id) DO UPDATE SET
+       intro_start = excluded.intro_start, intro_end = excluded.intro_end, updated_at = datetime('now')`,
+  ).run(titleId, marks.introStart, marks.introEnd)
+}
+
+export function getTitlePrefs(db: DatabaseSync, titleId: number): TitlePrefs {
+  const row = db.prepare('SELECT audio_key, sub_key FROM title_prefs WHERE title_id = ?').get(titleId) as
+    | { audio_key: string | null; sub_key: string | null }
+    | undefined
+  return { audioKey: row?.audio_key ?? null, subKey: row?.sub_key ?? null }
+}
+
+export function saveAudioPref(db: DatabaseSync, titleId: number, audioKey: string | null): void {
+  db.prepare(
+    `INSERT INTO title_prefs (title_id, audio_key, updated_at) VALUES (?, ?, datetime('now'))
+     ON CONFLICT(title_id) DO UPDATE SET audio_key = excluded.audio_key, updated_at = datetime('now')`,
+  ).run(titleId, audioKey)
+}
+
+export function saveSubPref(db: DatabaseSync, titleId: number, subKey: string | null): void {
+  db.prepare(
+    `INSERT INTO title_prefs (title_id, sub_key, updated_at) VALUES (?, ?, datetime('now'))
+     ON CONFLICT(title_id) DO UPDATE SET sub_key = excluded.sub_key, updated_at = datetime('now')`,
+  ).run(titleId, subKey)
 }
 
 function loadProgress(db: DatabaseSync, titleId: number): UnitProgress[] {
@@ -531,6 +639,35 @@ export function listLibrary(db: DatabaseSync): TitleSummary[] {
     filesByTitle.set(f.title_id, list)
   }
 
+  // عدّ أعمال كل سلسلة عبر توحيد (Union-Find) لعلاقات PREQUEL/SEQUEL بين أعمال المكتبة
+  const idByAnilist = new Map<number, number>()
+  for (const row of titleRows) idByAnilist.set(row.anilist_id, row.id)
+  const parent = new Map<number, number>()
+  const findRoot = (x: number): number => {
+    const direct = parent.get(x) ?? x
+    if (direct === x) return x
+    const root = findRoot(direct)
+    parent.set(x, root)
+    return root
+  }
+  const union = (a: number, b: number): void => {
+    const ra = findRoot(a)
+    const rb = findRoot(b)
+    if (ra !== rb) parent.set(ra, rb)
+  }
+  const relationRows = db
+    .prepare("SELECT title_id, related_anilist_id FROM title_relations WHERE relation_type IN ('PREQUEL', 'SEQUEL')")
+    .all() as unknown as { title_id: number; related_anilist_id: number }[]
+  for (const rel of relationRows) {
+    const other = idByAnilist.get(rel.related_anilist_id)
+    if (other !== undefined) union(rel.title_id, other)
+  }
+  const groupSizes = new Map<number, number>()
+  for (const row of titleRows) {
+    const root = findRoot(row.id)
+    groupSizes.set(root, (groupSizes.get(root) ?? 0) + 1)
+  }
+
   return titleRows.map((row) => {
     const sources = sourcesByTitle.get(row.id) ?? []
     const files = filesByTitle.get(row.id) ?? []
@@ -561,6 +698,7 @@ export function listLibrary(db: DatabaseSync): TitleSummary[] {
       missing: availability.counts.missing,
       upcoming: availability.counts.upcoming,
       extras: availability.extras.length,
+      seriesCount: groupSizes.get(findRoot(row.id)) ?? 1,
     }
   })
 }

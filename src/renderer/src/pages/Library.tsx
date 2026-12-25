@@ -1,4 +1,4 @@
-import { BookOpen, CircleAlert, CircleCheck, Clapperboard, Plus, RefreshCw } from 'lucide-react'
+import { BookOpen, CircleAlert, CircleCheck, Clapperboard, Layers, Plus, RefreshCw } from 'lucide-react'
 import type { MediaKind, TitleSummary } from '../../../shared/types'
 import { Cover } from '../components/Cover'
 import { displayTitle, formatLabel, statusLabel, unitLabel, unitPlural } from '../lib/format'
@@ -70,7 +70,13 @@ function TitleCard({ item, onOpen }: { item: TitleSummary; onOpen: () => void })
   const meta = [item.year, formatLabel(item.format), statusLabel(item.status)].filter(Boolean).join(' • ')
 
   return (
-    <button type="button" data-testid="title-card" onClick={onOpen} className="group flex flex-col text-right">
+    <button
+      type="button"
+      data-testid="title-card"
+      data-series-count={item.seriesCount}
+      onClick={onOpen}
+      className="group flex flex-col text-right"
+    >
       <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-border bg-surface-2 shadow-lg shadow-black/20">
         <Cover
           url={item.coverUrl}
@@ -78,6 +84,15 @@ function TitleCard({ item, onOpen }: { item: TitleSummary; onOpen: () => void })
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
         <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/85 via-black/10 to-transparent" />
+
+        {item.seriesCount > 1 && (
+          <span
+            data-testid="series-badge"
+            className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-extrabold text-white/90 backdrop-blur-sm"
+          >
+            <Layers size={11} /> {item.seriesCount} مواسم
+          </span>
+        )}
 
         <div className="absolute right-2 top-2 flex flex-col items-end gap-1.5">
           {item.missing > 0 ? (

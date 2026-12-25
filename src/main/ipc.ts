@@ -102,6 +102,21 @@ function asPlayerCommand(raw: unknown): PlayerCommand {
     case 'set-auto-next':
       if (typeof v.enabled !== 'boolean') fail('قيمة التشغيل التلقائي غير صالحة.')
       return { type: 'set-auto-next', enabled: v.enabled }
+    case 'set-auto-skip-intro':
+      if (typeof v.enabled !== 'boolean') fail('قيمة تخطي المقدمة غير صالحة.')
+      return { type: 'set-auto-skip-intro', enabled: v.enabled }
+    case 'set-marks': {
+      const introStart =
+        v.introStart === null || v.introStart === undefined
+          ? null
+          : asNumber(v.introStart, 'بداية المقدمة', 0, 100_000)
+      const introEnd =
+        v.introEnd === null || v.introEnd === undefined ? null : asNumber(v.introEnd, 'نهاية المقدمة', 0, 100_000)
+      if (introStart !== null && introEnd !== null && introEnd - introStart < 2) {
+        fail('نهاية المقدمة يجب أن تكون بعد بدايتها بثانيتين على الأقل.')
+      }
+      return { type: 'set-marks', introStart, introEnd }
+    }
     default:
       fail('أمر مشغل غير معروف.')
   }
@@ -238,6 +253,7 @@ export function registerIpc(getDb: () => DatabaseSync, dbPath: string, player: P
     if (findLibraryEntry(db, anilistId)) fail('هذا العمل موجود بالفعل في مكتبتك.')
     const details = await loadDetails(anilistId, kind)
     const titleId = addTitleFromDetails(db, details, source)
+    broadcastDataChanged()
     return { titleId }
   })
 

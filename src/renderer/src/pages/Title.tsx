@@ -278,6 +278,35 @@ export function TitlePage({
         </div>
       </section>
 
+      {/* التنقل بين مواسم السلسلة الموجودة في المكتبة */}
+      {detail.series.length > 1 && (
+        <section data-testid="series-bar" className="flex flex-wrap items-center gap-2">
+          <span className="me-1 text-xs font-bold text-muted">السلسلة:</span>
+          {detail.series.map((member) => {
+            const active = member.id === detail.id
+            return (
+              <button
+                key={member.id}
+                type="button"
+                data-series-member={member.id}
+                data-active={active ? '1' : '0'}
+                disabled={active}
+                onClick={() => onOpenTitle(member.id)}
+                className={
+                  'rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ' +
+                  (active
+                    ? 'cursor-default border-brand/40 bg-brand/20 text-white'
+                    : 'border-border bg-surface text-muted hover:border-brand/40 hover:text-ink')
+                }
+              >
+                {displayTitle(member)}
+                {active && <span className="ms-1.5 text-[10px] font-semibold text-brand-2">الحالي</span>}
+              </button>
+            )
+          })}
+        </section>
+      )}
+
       {detail.description && (
         <section className="rounded-2xl border border-border bg-surface p-5">
           <p
@@ -522,6 +551,11 @@ export function TitlePage({
         </div>
         <p className="mt-2 text-[11px] leading-relaxed text-muted">
           اضغط على أي {unitWord} متاحة للتشغيل عبر المشغل، أو استخدم زر ✓ لتعليمها كمُشاهدة يدوياً.
+          {detail.marks.introStart !== null && detail.marks.introEnd !== null && (
+            <span data-testid="marks-info" className="ms-1 font-semibold text-brand-2/90">
+              • المقدمة محددة: {formatTime(detail.marks.introStart)} – {formatTime(detail.marks.introEnd)}
+            </span>
+          )}
         </p>
 
         {detail.episodes.length === 0 ? (

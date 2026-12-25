@@ -1,5 +1,6 @@
 import {
   AudioLines,
+  Bookmark,
   Captions,
   Check,
   ChevronLeft,
@@ -12,6 +13,7 @@ import {
   Play,
   RotateCcw,
   RotateCw,
+  SkipForward,
   TriangleAlert,
   Volume2,
   VolumeX,
@@ -41,7 +43,8 @@ export function PlayerApp() {
   const [state, setState] = useState<PlayerState | null>(null)
   const [controlsVisible, setControlsVisible] = useState(true)
   const [episodesOpen, setEpisodesOpen] = useState(false)
-  const [menu, setMenu] = useState<'audio' | 'subs' | null>(null)
+  const [menu, setMenu] = useState<'audio' | 'subs' | 'marks' | null>(null)
+  const [marksError, setMarksError] = useState<string | null>(null)
   const [seeking, setSeeking] = useState<number | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
@@ -70,6 +73,13 @@ export function PlayerApp() {
   const isPlaying = status === 'playing' && !stateNow?.paused
   const pinned = !isPlaying || episodesOpen || menu !== null || seeking !== null
   const progressPct = duration && duration > 0 ? Math.min(100, Math.max(0, (position / duration) * 100)) : 0
+  const marks = stateNow?.marks ?? { introStart: null, introEnd: null }
+  const introActive =
+    marks.introStart !== null &&
+    marks.introEnd !== null &&
+    (status === 'playing' || status === 'paused') &&
+    position >= marks.introStart &&
+    position < marks.introEnd - 1
 
   const pinnedRef = useRef(pinned)
   pinnedRef.current = pinned
@@ -148,9 +158,25 @@ export function PlayerApp() {
         case 'N':
           if (current.nextNumber !== null) send({ type: 'next' })
           break
+        case 's':
+        case 'S': {
+          const currentMarks = current.marks
+          if (
+            (current.status === 'playing' || current.status === 'paused') &&
+            currentMarks.introStart !== null &&
+            currentMarks.introEnd !== null &&
+            current.position >= currentMarks.introStart &&
+            current.position < currentMarks.introEnd - 1
+          ) {
+            send({ type: 'seek', position: currentMarks.introEnd })
+          }
+          break
+        }
         case 'Escape':
-          if (menu) setMenu(null)
-          else if (episodesOpen) setEpisodesOpen(false)
+          if (menu) {
+            setMenu(null)
+            setMarksError(null)
+          } else if (episodesOpen) setEpisodesOpen(false)
           else if (current.fullscreen) winAction('toggle-fullscreen')
           break
       }
@@ -188,6 +214,38 @@ export function PlayerApp() {
   const hasSubs = stateNow.subTracks.length > 0
   const hasAudio = stateNow.audioTracks.length > 0
   const availableCount = stateNow.episodes.filter((ep) => ep.status === 'available').length
+
+  function roundTenth(value: number): number {
+    return Math.round(Math.max(0, value) * 10) / 10
+  }
+
+  function handleMarkStart(): void {
+    if (!stateNow) return
+    const start = roundTenth(stateNow.position)
+    const end =
+      stateNow.marks.introEnd !== null && stateNow.marks.introEnd >= start + 2
+        ? stateNow.marks.introEnd
+        : null
+    setMarksError(null)
+    send({ type: 'set-marks', introStart: start, introEnd: end })
+  }
+
+  function handleMarkEnd(): void {
+    if (!stateNow) return
+    const end = roundTenth(stateNow.position)
+    const start = stateNow.marks.introStart
+    if (start !== null && end - start < 2) {
+      setMarksError('نهاية المقدمة يجب أن تكون بعد بدايتها بثانيتين على الأقل. حرّك التشغيل للأمام ثم أعد المحاولة.')
+      return
+    }
+    setMarksError(null)
+    send({ type: 'set-marks', introStart: start, introEnd: end })
+  }
+
+  function handleMarkClear(): void {
+    setMarksError(null)
+    send({ type: 'set-marks', introStart: null, introEnd: null })
+  }
 
   return (
     <div
@@ -386,6 +444,19 @@ export function PlayerApp() {
         </div>
       </aside>
 
+      {/* زر تخطي المقدمة */}
+      {introActive && marks.introEnd !== null && (
+        <button
+          type="button"
+          data-testid="skip-intro"
+          onClick={() => send({ type: 'seek', position: marks.introEnd! })}
+          className="absolute bottom-28 start-4 z-20 inline-flex items-center gap-2 rounded-xl border border-white/15 bg-black/70 px-4 py-2.5 text-xs font-extrabold text-white shadow-xl backdrop-blur transition-colors hover:border-brand/50 hover:bg-brand/25"
+        >
+          <SkipForward size={16} />
+          تخطي المقدمة
+        </button>
+      )}
+
       {/* شريط التحكم السفلي */}
       <footer
         className={
@@ -394,12 +465,88 @@ export function PlayerApp() {
         }
         style={{ background: 'linear-gradient(to top, rgba(5,4,12,0.97), rgba(5,4,12,0.62) 55%, transparent)' }}
       >
+        {menu === 'marks' && (
+          <MenuPanel
+            title="علامات المقدمة"
+            onClose={() => {
+              setMenu(null)
+              setMarksError(null)
+            }}
+          >
+            <div className="space-y-1.5 px-1 pb-1">
+              <div className="flex items-center justify-between px-2 text-[11px] text-white/70">
+                <span>البداية</span>
+                <span data-testid="mark-start-value" className="font-bold tabular-nums text-white/90">
+                  {stateNow.marks.introStart !== null ? formatTime(stateNow.marks.introStart) : '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between px-2 text-[11px] text-white/70">
+                <span>النهاية</span>
+                <span data-testid="mark-end-value" className="font-bold tabular-nums text-white/90">
+                  {stateNow.marks.introEnd !== null ? formatTime(stateNow.marks.introEnd) : '—'}
+                </span>
+              </div>
+              <button
+                type="button"
+                data-testid="mark-start"
+                onClick={handleMarkStart}
+                className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-right text-xs font-semibold text-white/85 transition-colors hover:border-brand/40 hover:bg-brand/15"
+              >
+                تعيين البداية عند {formatTime(stateNow.position)}
+              </button>
+              <button
+                type="button"
+                data-testid="mark-end"
+                onClick={handleMarkEnd}
+                className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-right text-xs font-semibold text-white/85 transition-colors hover:border-brand/40 hover:bg-brand/15"
+              >
+                تعيين النهاية عند {formatTime(stateNow.position)}
+              </button>
+              {(stateNow.marks.introStart !== null || stateNow.marks.introEnd !== null) && (
+                <button
+                  type="button"
+                  data-testid="mark-clear"
+                  onClick={handleMarkClear}
+                  className="w-full rounded-xl px-3 py-2 text-right text-xs font-semibold text-red-300/90 transition-colors hover:bg-red-500/10"
+                >
+                  مسح علامة المقدمة
+                </button>
+              )}
+              {marksError && <p className="px-2 pt-1 text-[11px] leading-relaxed text-amber-300">{marksError}</p>}
+              <div className="my-1.5 h-px bg-white/10" />
+              <button
+                type="button"
+                data-testid="auto-skip-intro"
+                data-on={stateNow.autoSkipIntro ? '1' : '0'}
+                aria-pressed={stateNow.autoSkipIntro}
+                onClick={() => send({ type: 'set-auto-skip-intro', enabled: !stateNow.autoSkipIntro })}
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-white/85 transition-colors hover:bg-white/10"
+              >
+                <span>تخطي المقدمة تلقائياً</span>
+                <span
+                  className={
+                    'h-2.5 w-2.5 rounded-full ' + (stateNow.autoSkipIntro ? 'bg-brand-2 shadow-[0_0_8px_rgba(192,132,252,0.9)]' : 'bg-white/25')
+                  }
+                />
+              </button>
+              <p className="px-2 pt-1 text-[10px] leading-relaxed text-white/45">
+                تُحفظ العلامة لكل العمل وتُطبَّق على جميع حلقاته. زر التخطي يظهر أثناء المقدمة، والمفتاح S يخطيها أيضاً.
+              </p>
+            </div>
+          </MenuPanel>
+        )}
+
         {menu === 'audio' && (
-          <MenuPanel title="مسار الصوت" onClose={() => setMenu(null)}>
+          <MenuPanel
+            title="مسار الصوت"
+            note="يُحفظ اختيارك تلقائياً لهذا العمل ويُطبَّق على حلقاته."
+            onClose={() => setMenu(null)}
+          >
             {!hasAudio && <p className="px-3 py-2.5 text-xs text-white/50">لا توجد مسارات صوتية.</p>}
             {stateNow.audioTracks.map((track, index) => (
               <MenuItem
                 key={track.id}
+                testId={`audio-track-${track.id}`}
                 label={trackLabel(track, index)}
                 selected={track.selected}
                 onClick={() => {
@@ -411,8 +558,13 @@ export function PlayerApp() {
           </MenuPanel>
         )}
         {menu === 'subs' && (
-          <MenuPanel title="الترجمة" onClose={() => setMenu(null)}>
+          <MenuPanel
+            title="الترجمة"
+            note="يُحفظ اختيارك تلقائياً لهذا العمل ويُطبَّق على حلقاته."
+            onClose={() => setMenu(null)}
+          >
             <MenuItem
+              testId="sub-off"
               label="إيقاف الترجمة"
               selected={!stateNow.subTracks.some((track) => track.selected)}
               onClick={() => {
@@ -423,6 +575,7 @@ export function PlayerApp() {
             {stateNow.subTracks.map((track, index) => (
               <MenuItem
                 key={track.id}
+                testId={`sub-track-${track.id}`}
                 label={trackLabel(track, index)}
                 selected={track.selected}
                 onClick={() => {
@@ -563,6 +716,25 @@ export function PlayerApp() {
             التالية تلقائياً
           </button>
 
+          <button
+            type="button"
+            data-testid="marks-button"
+            aria-label="علامات المقدمة"
+            title="علامات المقدمة"
+            onClick={() => {
+              setMarksError(null)
+              setMenu(menu === 'marks' ? null : 'marks')
+            }}
+            className={
+              'relative grid h-9 w-9 place-items-center rounded-xl transition-colors hover:bg-white/10 hover:text-white ' +
+              (menu === 'marks' ? 'bg-white/15 text-brand-2' : 'text-white/80')
+            }
+          >
+            <Bookmark size={17} />
+            {marks.introEnd !== null && (
+              <span className="absolute end-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-brand-2" />
+            )}
+          </button>
           {hasAudio && (
             <button
               type="button"
@@ -676,22 +848,46 @@ function ControlButton({
   )
 }
 
-function MenuPanel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function MenuPanel({
+  title,
+  note,
+  onClose,
+  children,
+}: {
+  title: string
+  note?: string
+  onClose: () => void
+  children: ReactNode
+}) {
   return (
     <>
       <div className="fixed inset-0 z-20" onClick={onClose} aria-hidden />
       <div className="absolute bottom-full end-0 z-30 mb-2 me-2 w-72 overflow-hidden rounded-2xl border border-white/10 bg-[#12101c]/95 shadow-2xl backdrop-blur-md">
         <p className="border-b border-white/10 px-3.5 py-2.5 text-[11px] font-bold text-white/60">{title}</p>
-        <div className="max-h-64 overflow-y-auto p-1.5">{children}</div>
+        <div className="max-h-72 overflow-y-auto p-1.5">{children}</div>
+        {note && (
+          <p className="border-t border-white/10 px-3.5 py-2 text-[10px] leading-relaxed text-white/45">{note}</p>
+        )}
       </div>
     </>
   )
 }
 
-function MenuItem({ label, selected, onClick }: { label: string; selected: boolean; onClick: () => void }) {
+function MenuItem({
+  label,
+  selected,
+  testId,
+  onClick,
+}: {
+  label: string
+  selected: boolean
+  testId?: string
+  onClick: () => void
+}) {
   return (
     <button
       type="button"
+      data-testid={testId}
       onClick={onClick}
       className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-right text-xs font-semibold text-white/85 transition-colors hover:bg-white/10"
     >

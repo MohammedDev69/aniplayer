@@ -13,10 +13,19 @@ import type {
   PlayerTrack,
   PlayerWindowAction,
   TitleDetail,
+  TitleMarks,
+  TitlePrefs,
   UnitProgress,
 } from '../shared/types'
 import { getSetting, setSetting } from './db'
-import { getTitleDetail, savePlaybackProgress } from './library'
+import {
+  getTitleDetail,
+  getTitlePrefs,
+  saveAudioPref,
+  saveMarks,
+  savePlaybackProgress,
+  saveSubPref,
+} from './library'
 import { MpvClient } from './mpv'
 
 const OBSERVED_PROPERTIES: [number, string][] = [
@@ -46,7 +55,7 @@ interface ActiveSession {
   fileName: string
 }
 
-function initialPlayerState(autoNext: boolean): PlayerState {
+function initialPlayerState(autoNext: boolean, autoSkipIntro: boolean): PlayerState {
   return {
     seq: 0,
     active: false,
@@ -67,11 +76,18 @@ function initialPlayerState(autoNext: boolean): PlayerState {
     nextNumber: null,
     prevNumber: null,
     autoNext,
+    autoSkipIntro,
+    marks: { introStart: null, introEnd: null },
     fullscreen: false,
     error: null,
     errorCode: null,
     resumedFrom: null,
   }
+}
+
+/** مفتاح تعريف المسار لحفظ التفضيل (اللغة أولاً ثم العنوان). */
+function trackKey(track: PlayerTrack): string {
+  return (track.lang ?? track.title ?? '').trim().toLowerCase()
 }
 
 function titleNameOf(detail: {
@@ -168,6 +184,9 @@ export class PlayerManager {
   private session: ActiveSession | null = null
   private state: PlayerState
   private autoNext: boolean
+  private autoSkipIntro: boolean
+  private introSkipped = false
+  private prefs: TitlePrefs = { audioKey: null, subKey: null }
   private seq = 0
   private busy = false
   private pipeCounter = 0
@@ -183,7 +202,8 @@ export class PlayerManager {
     private readonly notifyDataChanged: () => void,
   ) {
     this.autoNext = getSetting(this.getDb(), 'player.autoNext') !== '0'
-    this.state = initialPlayerState(this.autoNext)
+    this.autoSkipIntro = getSetting(this.getDb(), 'player.autoSkipIntro') === '1'
+    this.state = initialPlayerState(this.autoNext, this.autoSkipIntro)
   }
 
   getState(): PlayerState {
@@ -237,7 +257,7 @@ export class PlayerManager {
       const episodes = buildEpisodeRefs(detail)
       const neighbours = neighbourNumbers(episodes, number)
       this.state = {
-        ...initialPlayerState(this.autoNext),
+        ...initialPlayerState(this.autoNext, this.autoSkipIntro),
         seq: ++this.seq,
         active: true,
         status: 'loading',
@@ -393,6 +413,8 @@ export class PlayerManager {
     if (!mpv) throw new Error('المشغل غير جاهز.')
     // حفظ تقدم الحلقة الحالية قبل الانتقال إلى غيرها
     this.saveNow()
+    this.introSkipped = false
+    this.prefs = getTitlePrefs(this.getDb(), detail.id)
     const progress = detail.progress.find((p) => p.number === number)
     const resumeFrom =
       progress &&
@@ -438,6 +460,7 @@ export class PlayerManager {
       error: null,
       errorCode: null,
       resumedFrom: resumeFrom,
+      marks: detail.marks,
     })
 
     const args: (string | number)[] = ['loadfile', file.path, 'replace', -1]
@@ -482,6 +505,7 @@ export class PlayerManager {
       case 'time-pos': {
         if (typeof data !== 'number') return
         this.currentPosition = data
+        if (this.state.status === 'playing') this.maybeAutoSkipIntro(data)
         if (this.state.status === 'playing' || this.state.status === 'paused') this.emitPosition()
         this.maybeAutoSave()
         return
@@ -507,6 +531,7 @@ export class PlayerManager {
       case 'track-list': {
         const { audio, subs } = parseTracks(data)
         this.emit({ audioTracks: audio, subTracks: subs })
+        this.maybeApplyPrefs(audio, subs)
         return
       }
       case 'eof-reached': {
@@ -574,6 +599,38 @@ export class PlayerManager {
       error: 'توقف مشغّل mpv بشكل غير متوقع.',
       paused: false,
     })
+  }
+
+  // ===== تخطي المقدمة وتفضيلات المسارات =====
+
+  private maybeAutoSkipIntro(position: number): void {
+    if (this.introSkipped || !this.autoSkipIntro) return
+    const { introStart, introEnd } = this.state.marks
+    if (introStart === null || introEnd === null || introEnd - introStart < 2) return
+    if (position < introStart || position >= introEnd - 1.5) return
+    this.introSkipped = true
+    const mpv = this.mpv
+    if (mpv?.isRunning()) void mpv.command('seek', introEnd, 'absolute').catch(() => undefined)
+  }
+
+  /** يطبّق تفضيلات الصوت/الترجمة المحفوظة للعمل على قائمة المسارات الحالية (عملية خاملة قابلة للتكرار). */
+  private maybeApplyPrefs(audio: PlayerTrack[], subs: PlayerTrack[]): void {
+    if (this.state.status !== 'playing' && this.state.status !== 'paused') return
+    const mpv = this.mpv
+    if (!mpv?.isRunning()) return
+    const { audioKey, subKey } = this.prefs
+    if (audioKey !== null) {
+      const key = audioKey.toLowerCase()
+      const track = audio.find((item) => trackKey(item) === key)
+      if (track && !track.selected) void mpv.setProperty('aid', track.id).catch(() => undefined)
+    }
+    if (subKey === 'off') {
+      if (subs.some((item) => item.selected)) void mpv.setProperty('sid', 'no').catch(() => undefined)
+    } else if (subKey !== null) {
+      const key = subKey.toLowerCase()
+      const track = subs.find((item) => trackKey(item) === key)
+      if (track && !track.selected) void mpv.setProperty('sid', track.id).catch(() => undefined)
+    }
   }
 
   // ===== نهاية الحلقة =====
@@ -664,6 +721,27 @@ export class PlayerManager {
       this.emit({ autoNext: cmd.enabled })
       return
     }
+    if (cmd.type === 'set-auto-skip-intro') {
+      this.autoSkipIntro = cmd.enabled
+      try {
+        setSetting(this.getDb(), 'player.autoSkipIntro', cmd.enabled ? '1' : '0')
+      } catch {
+        // تجاهل
+      }
+      this.introSkipped = false
+      this.emit({ autoSkipIntro: cmd.enabled })
+      return
+    }
+    if (cmd.type === 'set-marks') {
+      const titleId = this.session?.titleId ?? this.state.titleId
+      if (titleId === null) return
+      const marks: TitleMarks = { introStart: cmd.introStart, introEnd: cmd.introEnd }
+      saveMarks(this.getDb(), titleId, marks)
+      this.introSkipped = false
+      this.emit({ marks })
+      this.notifyDataChanged()
+      return
+    }
     if (cmd.type === 'play-episode') {
       void this.playEpisodeByNumber(cmd.number).catch(() => undefined)
       return
@@ -723,10 +801,36 @@ export class PlayerManager {
         return
       }
       case 'set-audio': {
-        if (cmd.id > 0) void mpv.setProperty('aid', cmd.id).catch(() => undefined)
+        if (cmd.id > 0) {
+          const titleId = this.session?.titleId ?? this.state.titleId
+          const track = this.state.audioTracks.find((item) => item.id === cmd.id)
+          if (track && titleId !== null) {
+            const key = trackKey(track)
+            if (key) {
+              // تحديث النسخة المخزنة قبل إرسال الأمر حتى لا تعيد track-list التالية التطبيق القديم
+              this.prefs = { ...this.prefs, audioKey: key }
+              saveAudioPref(this.getDb(), titleId, key)
+            }
+          }
+          void mpv.setProperty('aid', cmd.id).catch(() => undefined)
+        }
         return
       }
       case 'set-sub': {
+        const titleId = this.session?.titleId ?? this.state.titleId
+        if (titleId !== null) {
+          if (cmd.id === null) {
+            this.prefs = { ...this.prefs, subKey: 'off' }
+            saveSubPref(this.getDb(), titleId, 'off')
+          } else {
+            const track = this.state.subTracks.find((item) => item.id === cmd.id)
+            const key = track ? trackKey(track) : ''
+            if (key) {
+              this.prefs = { ...this.prefs, subKey: key }
+              saveSubPref(this.getDb(), titleId, key)
+            }
+          }
+        }
         void mpv.setProperty('sid', cmd.id === null ? 'no' : cmd.id).catch(() => undefined)
         return
       }
@@ -737,6 +841,7 @@ export class PlayerManager {
     const mpv = this.mpv
     if (!mpv || !mpv.isRunning() || !this.session) return
     this.currentFinished = false
+    this.introSkipped = false
     this.currentPosition = 0
     this.lastSaveAt = Date.now()
     try {
@@ -771,7 +876,7 @@ export class PlayerManager {
     this.session = null
     this.win = null
     this.killMpv()
-    this.state = { ...initialPlayerState(this.autoNext), seq: ++this.seq }
+    this.state = { ...initialPlayerState(this.autoNext, this.autoSkipIntro), seq: ++this.seq }
     this.notifyDataChanged()
   }
 

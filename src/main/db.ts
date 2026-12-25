@@ -90,6 +90,21 @@ const MIGRATIONS: string[] = [
   ALTER TABLE title_relations ADD COLUMN year INTEGER;
   ALTER TABLE title_relations ADD COLUMN kind TEXT;
   `,
+  `
+  CREATE TABLE title_marks (
+    title_id INTEGER PRIMARY KEY REFERENCES titles(id) ON DELETE CASCADE,
+    intro_start REAL,
+    intro_end REAL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE title_prefs (
+    title_id INTEGER PRIMARY KEY REFERENCES titles(id) ON DELETE CASCADE,
+    audio_key TEXT,
+    sub_key TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  `,
 ]
 
 export function openDatabase(dbPath: string): DatabaseSync {

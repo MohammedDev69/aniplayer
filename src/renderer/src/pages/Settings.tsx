@@ -4,8 +4,7 @@ import type { AppInfo, MpvStatus } from '../../../shared/types'
 import { errorMessage } from '../lib/format'
 
 const UPCOMING = [
-  'تخطي المقدمة والنهاية',
-  'تفضيلات الترجمة والصوت المحفوظة لكل عمل',
+  'تخطي النهاية (Outro)',
   'نسخ احتياطي واستيراد المكتبة',
   'ربط حساب AniList لمزامنة قائمة المشاهدة',
 ]
