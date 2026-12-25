@@ -17,22 +17,9 @@ extraResources:
       - d3dcompiler_43.dll
   - from: build/icon.png
     to: icon.png
+# يُبنى التطبيق غير المحزوم عبر electron-builder --dir ثم يلفّه المثبت المخصص (build/installer/installer.nsi)
 win:
-  target:
-    - target: nsis
-      arch:
-        - x64
   icon: build/icon.ico
-  artifactName: AniPlayer-Setup-${version}.${ext}
-nsis:
-  oneClick: false
-  perMachine: false
-  allowToChangeInstallationDirectory: true
-  createDesktopShortcut: true
-  createStartMenuShortcut: true
-  shortcutName: AniPlayer
-  uninstallDisplayName: AniPlayer ${version}
-  deleteAppDataOnUninstall: false
 # إعداد نشر عام (غير مستخدم فعلياً مع --publish never) لتفادي خطأ electron-builder عند غياب repository/publish
 publish:
   - provider: generic
