@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Star,
   Trash2,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -189,8 +190,8 @@ export function TitlePage({
 
   if (loading) {
     return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-sm text-muted">
-        <LoaderCircle size={26} className="animate-spin text-brand-2" />
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-sm text-neutral-400">
+        <LoaderCircle size={26} className="animate-spin text-white" />
         جارٍ تحميل العمل...
       </div>
     )
@@ -199,7 +200,7 @@ export function TitlePage({
   if (error || !detail) {
     return (
       <div className="space-y-4 py-8 text-center">
-        <p className="mx-auto max-w-md rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">
+        <p className="mx-auto max-w-md rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-sm font-semibold text-danger">
           {error ?? 'لم يُعثر على العمل في المكتبة.'}
         </p>
         <button type="button" onClick={onBack} className="btn btn-secondary">
@@ -214,75 +215,147 @@ export function TitlePage({
   const upcomingWord = detail.kind === 'manga' ? 'لم يُنشر بعد' : 'لم يُبث بعد'
   const watchedCount = detail.progress.filter((prog) => prog.finished).length
 
-  const chips = [
-    detail.year ? String(detail.year) : null,
-    formatLabel(detail.format),
-    statusLabel(detail.status),
-    detail.totalUnits != null ? `${detail.totalUnits} ${unitLabel(detail.kind)}` : null,
-    detail.score != null ? `التقييم ${detail.score}%` : null,
-    detail.studios.length > 0 ? detail.studios.slice(0, 2).join('، ') : null,
-  ].filter((chip): chip is string => Boolean(chip))
-
   const nextAiringText = detail.nextAiringEpisode
     ? new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }).format(
         new Date(detail.nextAiringEpisode.airingAt * 1000),
       )
     : null
 
+  const hasHeroImage = Boolean(detail.bannerUrl || detail.coverUrl)
+
   return (
-    <div className="space-y-6 pb-4">
-      <button type="button" onClick={onBack} className="btn btn-ghost -me-2 px-2.5 py-1.5 text-xs">
+    <div className="pb-4">
+      <button type="button" onClick={onBack} className="btn btn-ghost -ms-2 mb-3 px-2.5 py-1.5 text-xs">
         <ArrowRight size={15} />
         العودة إلى المكتبة
       </button>
 
-      {/* البطاقة الرئيسية */}
-      <section className="overflow-hidden rounded-3xl border border-border bg-surface">
-        <div className="relative h-44 bg-linear-to-l from-brand/30 via-surface-2 to-fuchsia-500/15 sm:h-52">
-          {detail.bannerUrl && (
+      {/* البطاقة الرئيسية (Hero) */}
+      <section className="relative mb-8 overflow-hidden rounded-2xl border border-neutral-800/80 bg-neutral-950">
+        <div aria-hidden className="absolute inset-0">
+          {detail.bannerUrl ? (
             <img
               src={detail.bannerUrl}
               alt=""
-              className="absolute inset-0 h-full w-full object-cover opacity-80"
+              className="h-full w-full object-cover opacity-70"
               onError={(event) => {
                 event.currentTarget.style.display = 'none'
               }}
             />
+          ) : detail.coverUrl ? (
+            <img
+              src={detail.coverUrl}
+              alt=""
+              className="h-full w-full scale-110 object-cover opacity-35 blur-2xl"
+              onError={(event) => {
+                event.currentTarget.style.display = 'none'
+              }}
+            />
+          ) : (
+            <div className="h-full w-full bg-linear-to-br from-neutral-800 via-neutral-900 to-neutral-950" />
           )}
-          <div className="absolute inset-0 bg-linear-to-t from-surface via-surface/40 to-transparent" />
+          {hasHeroImage && (
+            <>
+              <div className="absolute inset-0 bg-linear-to-l from-neutral-950 via-neutral-950/70 to-neutral-950/20" />
+              <div className="absolute inset-0 bg-linear-to-t from-neutral-950 via-neutral-950/40 to-neutral-950/10" />
+            </>
+          )}
         </div>
-        <div className="relative -mt-20 flex flex-col gap-5 px-6 pb-6 sm:flex-row sm:items-end">
-          <Cover
-            url={detail.coverUrl}
-            alt={displayTitle(detail)}
-            className="h-[216px] w-36 shrink-0 rounded-2xl border border-border object-cover shadow-2xl shadow-black/50"
-            iconSize={30}
-          />
+
+        <div className="relative flex min-h-[280px] flex-col justify-end gap-6 px-6 pb-7 pt-24 sm:flex-row sm:items-end sm:px-8 lg:px-10">
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-extrabold leading-snug">{displayTitle(detail)}</h1>
+            <h1
+              dir="auto"
+              className="break-words text-balance text-2xl font-bold leading-tight text-white sm:text-3xl lg:text-4xl"
+            >
+              {displayTitle(detail)}
+            </h1>
             {altTitle(detail) && (
-              <p className="mt-0.5 text-sm text-muted" dir="auto">
+              <p className="mt-1.5 text-sm text-neutral-300 sm:text-base" dir="auto">
                 {altTitle(detail)}
               </p>
             )}
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {chips.map((chip) => (
-                <span key={chip} className="chip">
-                  {chip}
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {formatLabel(detail.format) && (
+                <span className="inline-flex h-6 items-center rounded-md bg-white px-2 text-xs font-bold text-black">
+                  {formatLabel(detail.format)}
                 </span>
-              ))}
+              )}
+              {statusLabel(detail.status) && (
+                <span className="inline-flex h-6 items-center rounded-md bg-neutral-800 px-2 text-xs font-medium text-white">
+                  {statusLabel(detail.status)}
+                </span>
+              )}
+              {detail.score != null && (
+                <span className="inline-flex h-6 items-center gap-1 rounded-md bg-black/60 px-2 text-xs font-bold text-white backdrop-blur-sm">
+                  <Star size={12} className="fill-white text-white" />
+                  {detail.score}%
+                </span>
+              )}
+              {detail.year && (
+                <span className="inline-flex h-6 items-center rounded-md bg-black/60 px-2 text-xs font-bold text-white backdrop-blur-sm">
+                  {detail.year}
+                </span>
+              )}
+              {detail.totalUnits != null && (
+                <span className="inline-flex h-6 items-center rounded-md bg-black/60 px-2 text-xs font-bold text-white backdrop-blur-sm">
+                  {detail.totalUnits} {unitLabel(detail.kind)}
+                </span>
+              )}
             </div>
+
             {detail.genres.length > 0 && (
-              <p className="mt-2 text-[11px] text-muted">{detail.genres.join(' • ')}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {detail.genres.slice(0, 8).map((genre) => (
+                  <span key={genre} className="rounded-full bg-white/10 px-3 py-1 text-xs text-neutral-200">
+                    {genre}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {detail.studios.length > 0 && (
+              <p className="mt-3 text-xs text-neutral-400">
+                الاستوديو: <span className="text-neutral-200">{detail.studios.slice(0, 2).join('، ')}</span>
+              </p>
+            )}
+
+            {detail.description && (
+              <div className="mt-4 max-w-3xl">
+                <p
+                  dir="auto"
+                  className={
+                    'whitespace-pre-line text-sm leading-relaxed text-neutral-300 ' +
+                    (descExpanded ? '' : 'line-clamp-3')
+                  }
+                >
+                  {detail.description}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setDescExpanded((v) => !v)}
+                  className="mt-2 text-xs font-bold text-neutral-200 transition-colors hover:text-white hover:underline"
+                >
+                  {descExpanded ? 'عرض أقل' : 'المزيد'}
+                </button>
+              </div>
             )}
           </div>
+
+          <Cover
+            url={detail.coverUrl}
+            alt={displayTitle(detail)}
+            className="h-[220px] w-[150px] shrink-0 self-start rounded-xl object-cover opacity-95 shadow-2xl shadow-black/70 ring-1 ring-white/10 sm:self-end"
+            iconSize={30}
+          />
         </div>
       </section>
 
       {/* التنقل بين مواسم السلسلة الموجودة في المكتبة */}
       {detail.series.length > 1 && (
-        <section data-testid="series-bar" className="flex flex-wrap items-center gap-2">
-          <span className="me-1 text-xs font-bold text-muted">السلسلة:</span>
+        <section data-testid="series-bar" className="mb-8 flex flex-wrap items-center gap-2">
+          <span className="me-1 text-xs font-medium text-neutral-400">السلسلة:</span>
           {detail.series.map((member) => {
             const active = member.id === detail.id
             return (
@@ -294,43 +367,22 @@ export function TitlePage({
                 disabled={active}
                 onClick={() => onOpenTitle(member.id)}
                 className={
-                  'rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ' +
+                  'rounded-lg px-3 py-1.5 text-xs transition-colors ' +
                   (active
-                    ? 'cursor-default border-brand/40 bg-brand/20 text-white'
-                    : 'border-border bg-surface text-muted hover:border-brand/40 hover:text-ink')
+                    ? 'cursor-default bg-white font-bold text-black'
+                    : 'bg-neutral-900 font-medium text-neutral-300 hover:bg-neutral-800 hover:text-white')
                 }
               >
                 {displayTitle(member)}
-                {active && <span className="ms-1.5 text-[10px] font-semibold text-brand-2">الحالي</span>}
+                {active && <span className="ms-1.5 text-[10px] font-medium text-neutral-600">الحالي</span>}
               </button>
             )
           })}
         </section>
       )}
 
-      {detail.description && (
-        <section className="rounded-2xl border border-border bg-surface p-5">
-          <p
-            dir="auto"
-            className={
-              'whitespace-pre-line text-sm leading-relaxed text-muted ' +
-              (descExpanded ? '' : 'line-clamp-4')
-            }
-          >
-            {detail.description}
-          </p>
-          <button
-            type="button"
-            onClick={() => setDescExpanded((v) => !v)}
-            className="mt-2 text-xs font-bold text-brand-2 hover:underline"
-          >
-            {descExpanded ? 'عرض أقل' : 'المزيد'}
-          </button>
-        </section>
-      )}
-
       {/* الأزرار */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="mb-6 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void handleRescan()} disabled={rescanning} className="btn btn-secondary">
           <RefreshCw size={16} className={rescanning ? 'animate-spin' : ''} />
           {rescanning ? 'جارٍ الفحص...' : 'إعادة فحص'}
@@ -342,7 +394,7 @@ export function TitlePage({
         <button
           type="button"
           onClick={() => setConfirmDelete(true)}
-          className="btn btn-ghost ms-auto text-red-300/80 hover:bg-red-500/10 hover:text-red-300"
+          className="btn btn-ghost ms-auto font-medium text-danger hover:bg-red-950/40 hover:text-danger"
         >
           <Trash2 size={15} />
           حذف من المكتبة
@@ -350,7 +402,7 @@ export function TitlePage({
       </div>
 
       {confirmDelete && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-400/30 bg-red-500/10 p-4 text-sm">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-400/30 bg-red-950/40 p-4 text-sm">
           <p>
             سيُحذف هذا العمل من المكتبة فقط.{' '}
             <span className="font-bold">ملفاتك على القرص لن تُلمس.</span>
@@ -372,33 +424,38 @@ export function TitlePage({
       )}
 
       {actionError && (
-        <p className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-xs font-semibold text-red-300">
+        <p className="mb-6 rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-xs font-semibold text-danger">
           {actionError}
         </p>
       )}
 
       {/* السلسلة والمواسم */}
       {detail.relations.length > 0 && (
-        <section>
-          <h2 className="text-lg font-extrabold">السلسلة والمواسم</h2>
-          <div className="mt-3 flex gap-3 overflow-x-auto pb-2">
+        <section className="mb-10">
+          <div className="section-head">
+            <div className="section-title">
+              <span className="section-bar" />
+              <h2>السلسلة والمواسم</h2>
+            </div>
+          </div>
+          <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
             {detail.relations.map((relation) => (
               <div
                 key={`${relation.relationType}-${relation.relatedAnilistId}`}
-                className="flex w-72 shrink-0 items-center gap-3 rounded-2xl border border-border bg-surface p-3"
+                className="flex w-72 shrink-0 items-center gap-3 rounded-xl border border-neutral-800/80 bg-neutral-900 p-3 transition-colors hover:bg-neutral-800/70"
               >
                 <Cover
                   url={relation.coverUrl}
                   alt={displayTitle(relation)}
-                  className="h-[72px] w-12 shrink-0 rounded-lg object-cover"
+                  className="h-[72px] w-12 shrink-0 rounded-lg bg-neutral-800 object-cover"
                   iconSize={16}
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-bold text-brand-2">{relationLabel(relation.relationType)}</p>
-                  <p className="line-clamp-2 text-sm font-bold leading-snug" title={displayTitle(relation)}>
+                  <p className="text-[11px] font-bold text-neutral-400">{relationLabel(relation.relationType)}</p>
+                  <p className="line-clamp-2 text-sm font-semibold leading-snug text-white" title={displayTitle(relation)}>
                     {displayTitle(relation)}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-muted">
+                  <p className="mt-0.5 text-[11px] text-neutral-400">
                     {[
                       relation.year,
                       formatLabel(relation.format),
@@ -433,13 +490,16 @@ export function TitlePage({
       )}
 
       {/* المصادر */}
-      <section>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-extrabold">المصادر والمجلدات</h2>
+      <section className="mb-10">
+        <div className="section-head">
+          <div className="section-title">
+            <span className="section-bar" />
+            <h2>المصادر والمجلدات</h2>
+          </div>
           <button
             type="button"
             onClick={() => setSourceModal({ mode: 'add' })}
-            className="btn btn-secondary px-3.5 py-2 text-xs"
+            className="btn btn-secondary shrink-0 px-3.5 py-2 text-xs"
           >
             <FolderPlus size={15} />
             إضافة مجلد
@@ -447,31 +507,31 @@ export function TitlePage({
         </div>
 
         {detail.sources.length === 0 ? (
-          <p className="mt-3 rounded-2xl border border-dashed border-border bg-surface/50 p-5 text-sm text-muted">
+          <p className="rounded-2xl border border-dashed border-neutral-800 bg-neutral-900/40 p-6 text-sm text-neutral-400">
             لا توجد مجلدات مرتبطة بهذا العمل بعد. أضف مجلداً يحتوي على الملفات ليبدأ الفحص.
           </p>
         ) : (
-          <ul className="mt-3 space-y-2.5">
+          <ul className="space-y-2.5">
             {detail.sources.map((source) => (
               <li
                 key={source.id}
-                className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-surface p-4"
+                className="flex flex-wrap items-center gap-4 rounded-xl border border-neutral-800/80 bg-neutral-900 p-4"
               >
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/15 text-brand-2">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white/5 text-neutral-200">
                   <FolderOpen size={18} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p
                     dir="ltr"
                     title={source.folderPath}
-                    className="truncate text-right text-xs font-semibold text-muted"
+                    className="truncate text-right text-xs font-medium text-neutral-200"
                   >
                     {source.folderPath}
                   </p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-neutral-400">
                     <code
                       dir="ltr"
-                      className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink"
+                      className="rounded-md bg-neutral-800 px-1.5 py-0.5 text-[11px] text-neutral-200"
                     >
                       {source.pattern || 'وضع الأفلام'}
                     </code>
@@ -507,7 +567,7 @@ export function TitlePage({
                         title="تعديل"
                         aria-label="تعديل المصدر"
                         onClick={() => setSourceModal({ mode: 'edit', source })}
-                        className="grid h-9 w-9 place-items-center rounded-xl border border-border text-muted transition-colors hover:border-brand/40 hover:text-ink"
+                        className="grid h-9 w-9 place-items-center rounded-lg border border-neutral-700 text-neutral-300 transition-colors hover:bg-neutral-800 hover:text-white"
                       >
                         <Pencil size={15} />
                       </button>
@@ -516,7 +576,7 @@ export function TitlePage({
                         title="حذف"
                         aria-label="حذف المصدر"
                         onClick={() => setConfirmSourceId(source.id)}
-                        className="grid h-9 w-9 place-items-center rounded-xl border border-border text-muted transition-colors hover:border-red-400/40 hover:text-red-300"
+                        className="grid h-9 w-9 place-items-center rounded-lg border border-neutral-700 text-neutral-300 transition-colors hover:border-red-400/40 hover:bg-red-950/40 hover:text-danger"
                       >
                         <Trash2 size={15} />
                       </button>
@@ -531,37 +591,40 @@ export function TitlePage({
 
       {/* الحلقات / الفصول */}
       <section>
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="me-1 text-lg font-extrabold">{unitPlural(detail.kind)}</h2>
-          <span className="chip border-brand/30 text-brand-2">متاح {detail.counts.available}</span>
-          {watchedCount > 0 && (
-            <span className="chip border-emerald-400/30 text-emerald-300">
-              <CircleCheck size={13} /> {detail.kind === 'manga' ? 'مقروءة' : 'مُشاهدة'} {watchedCount}
-            </span>
-          )}
-          {detail.counts.missing > 0 && (
-            <span className="chip border-amber-400/30 text-amber-300">
-              <CircleAlert size={13} /> غير موجود {detail.counts.missing}
-            </span>
-          )}
-          {detail.counts.upcoming > 0 && (
-            <span className="chip border-sky-400/30 text-sky-300">
-              <Clock size={13} /> {upcomingWord} {detail.counts.upcoming}
-            </span>
-          )}
+        <div className="section-head mb-3">
+          <div className="section-title flex-wrap">
+            <span className="section-bar" />
+            <h2>{unitPlural(detail.kind)}</h2>
+            <span className="count-pill">متاح {detail.counts.available}</span>
+            {watchedCount > 0 && (
+              <span className="count-pill gap-1.5 text-success">
+                <CircleCheck size={13} /> {detail.kind === 'manga' ? 'مقروءة' : 'مُشاهدة'} {watchedCount}
+              </span>
+            )}
+            {detail.counts.missing > 0 && (
+              <span className="count-pill gap-1.5 text-warning">
+                <CircleAlert size={13} /> غير موجود {detail.counts.missing}
+              </span>
+            )}
+            {detail.counts.upcoming > 0 && (
+              <span className="count-pill gap-1.5 text-info">
+                <Clock size={13} /> {upcomingWord} {detail.counts.upcoming}
+              </span>
+            )}
+          </div>
         </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">
+        <p className="mb-5 text-xs leading-relaxed text-neutral-400">
           اضغط على أي {unitWord} متاحة {detail.kind === 'manga' ? 'لقراءتها في القارئ' : 'للتشغيل عبر المشغل'}، أو
           استخدم زر ✓ لتعليمها {detail.kind === 'manga' ? 'كمقروءة' : 'كمُشاهدة'} يدوياً.
           {detail.marks.introStart !== null && detail.marks.introEnd !== null && (
-            <span data-testid="marks-info" className="ms-1 font-semibold text-brand-2/90">
+            <span data-testid="marks-info" className="ms-1 font-medium text-neutral-200">
               • المقدمة محددة: {formatTime(detail.marks.introStart)} – {formatTime(detail.marks.introEnd)}
             </span>
           )}
         </p>
 
         {detail.episodes.length === 0 ? (
-          <p className="mt-4 rounded-2xl border border-dashed border-border bg-surface/50 p-6 text-center text-sm leading-relaxed text-muted">
+          <p className="rounded-2xl border border-dashed border-neutral-800 bg-neutral-900/40 p-6 text-center text-sm leading-relaxed text-neutral-400">
             {detail.status === 'NOT_YET_RELEASED'
               ? 'لم يُطرح هذا العمل بعد، ولا توجد حلقات متوقعة معروفة.'
               : 'لا توجد حلقات معروفة بعد. أضف مجلداً يحتوي على الملفات، أو حدّد «آخر حلقة متوقعة» من تعديل المصدر.'}
@@ -569,7 +632,7 @@ export function TitlePage({
         ) : (
           <div
             data-testid="episodes-grid"
-            className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(82px,1fr))] gap-2.5"
+            className="grid grid-cols-[repeat(auto-fill,minmax(86px,1fr))] gap-2.5"
           >
             {detail.episodes.map((episode) => {
               if (episode.status === 'available') {
@@ -595,16 +658,17 @@ export function TitlePage({
                           : `${unitWord} ${formatNumber(episode.number)} — ${detail.kind === 'manga' ? 'قراءة' : 'تشغيل'}`
                       }
                       className={
-                        'relative flex h-[68px] w-full flex-col items-center justify-center overflow-hidden rounded-xl border transition-colors ' +
-                        (finished
-                          ? 'border-emerald-400/35 bg-emerald-400/10 hover:bg-emerald-400/20'
-                          : 'border-brand/30 bg-brand/10 hover:border-brand/60 hover:bg-brand/20')
+                        'group/ep relative flex h-[68px] w-full flex-col items-center justify-center overflow-hidden rounded-lg text-white transition-colors hover:bg-white hover:text-black ' +
+                        (finished ? 'bg-neutral-900 ring-1 ring-inset ring-white/15' : 'bg-neutral-900')
                       }
                     >
-                      <span className="text-base font-extrabold tabular-nums">{formatNumber(episode.number)}</span>
+                      <span className="text-base font-bold tabular-nums">{formatNumber(episode.number)}</span>
                       <span
                         className={
-                          'mt-0.5 text-[10px] font-semibold ' + (finished ? 'text-emerald-300' : 'text-brand-2')
+                          'mt-0.5 text-[10px] font-semibold transition-colors ' +
+                          (finished
+                            ? 'text-success group-hover/ep:text-neutral-700'
+                            : 'text-neutral-400 group-hover/ep:text-neutral-600')
                         }
                       >
                         {finished
@@ -616,9 +680,9 @@ export function TitlePage({
                             : 'متاح'}
                       </span>
                       {fraction > 0 && (
-                        <span className="absolute inset-x-2 bottom-1.5 h-1 overflow-hidden rounded-full bg-white/15">
+                        <span className="absolute inset-x-2 bottom-1.5 h-1 overflow-hidden rounded-full bg-white/15 group-hover/ep:bg-black/15">
                           <span
-                            className="block h-full rounded-full bg-brand-2"
+                            className="block h-full rounded-full bg-white group-hover/ep:bg-black/70"
                             style={{ width: `${fraction * 100}%` }}
                           />
                         </span>
@@ -648,8 +712,8 @@ export function TitlePage({
                       className={
                         'absolute -start-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full border transition-all ' +
                         (finished
-                          ? 'border-emerald-300/60 bg-emerald-500 text-emerald-950'
-                          : 'border-border bg-surface text-muted/60 opacity-0 hover:border-emerald-400/50 hover:text-emerald-300 group-hover:opacity-100 focus-visible:opacity-100')
+                          ? 'border-success/60 bg-success text-neutral-950'
+                          : 'border-neutral-700 bg-neutral-900 text-neutral-500 opacity-0 hover:border-success/60 hover:text-success group-hover:opacity-100 focus-visible:opacity-100')
                       }
                     >
                       <CircleCheck size={14} />
@@ -663,10 +727,10 @@ export function TitlePage({
                     key={episode.number}
                     data-status="missing"
                     data-number={episode.number}
-                    className="flex h-[68px] flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-transparent text-muted/45"
+                    className="flex h-[68px] flex-col items-center justify-center rounded-lg border border-dashed border-neutral-800 bg-transparent text-neutral-500"
                   >
-                    <span className="text-base font-extrabold tabular-nums">{formatNumber(episode.number)}</span>
-                    <span className="mt-0.5 text-[10px] font-semibold">غير موجود</span>
+                    <span className="text-base font-bold tabular-nums">{formatNumber(episode.number)}</span>
+                    <span className="mt-0.5 text-[10px] font-semibold text-neutral-600">غير موجود</span>
                   </div>
                 )
               }
@@ -677,10 +741,10 @@ export function TitlePage({
                   data-status="upcoming"
                   data-number={episode.number}
                   title={airingNow && nextAiringText ? `موعد البث: ${nextAiringText}` : upcomingWord}
-                  className="flex h-[68px] flex-col items-center justify-center rounded-xl border border-border/60 bg-surface-2/40 text-muted/70"
+                  className="flex h-[68px] flex-col items-center justify-center rounded-lg border border-neutral-800/70 bg-neutral-900/40 text-neutral-500"
                 >
-                  <span className="text-base font-extrabold tabular-nums">{formatNumber(episode.number)}</span>
-                  <span className="mt-0.5 text-[10px] font-semibold text-sky-300/80">قريباً</span>
+                  <span className="text-base font-bold tabular-nums">{formatNumber(episode.number)}</span>
+                  <span className="mt-0.5 text-[10px] font-semibold text-info/80">قريباً</span>
                 </div>
               )
             })}
@@ -689,7 +753,7 @@ export function TitlePage({
 
         {detail.extras.length > 0 && (
           <div className="mt-6">
-            <h3 className="text-sm font-bold text-muted">
+            <h3 className="text-sm font-bold text-neutral-300">
               {detail.kind === 'manga' ? 'فصول إضافية' : 'حلقات إضافية'} (خارج النطاق المتوقع)
             </h3>
             <div className="mt-3 flex flex-wrap gap-2.5">
@@ -700,10 +764,10 @@ export function TitlePage({
                   data-extra={extra}
                   onClick={() => void handlePlay(extra)}
                   title={`${unitWord} ${formatNumber(extra)} — ${detail.kind === 'manga' ? 'قراءة' : 'تشغيل'}`}
-                  className="flex h-[68px] w-[82px] flex-col items-center justify-center rounded-xl border border-brand/30 bg-brand/10 transition-colors hover:border-brand/60 hover:bg-brand/20"
+                  className="group/ep flex h-[68px] w-[86px] flex-col items-center justify-center rounded-lg bg-neutral-900 text-white transition-colors hover:bg-white hover:text-black"
                 >
-                  <span className="text-base font-extrabold tabular-nums">{formatNumber(extra)}</span>
-                  <span className="mt-0.5 text-[10px] font-semibold text-brand-2">إضافي</span>
+                  <span className="text-base font-bold tabular-nums">{formatNumber(extra)}</span>
+                  <span className="mt-0.5 text-[10px] font-semibold text-neutral-400 group-hover/ep:text-neutral-600">إضافي</span>
                 </button>
               ))}
             </div>
@@ -711,7 +775,7 @@ export function TitlePage({
         )}
 
         {detail.counts.missing === 0 && detail.counts.available > 0 && detail.counts.upcoming === 0 && (
-          <p className="mt-5 flex items-center gap-2 text-xs font-semibold text-emerald-300">
+          <p className="mt-5 flex items-center gap-2 text-xs font-medium text-success">
             <CircleCheck size={15} />
             كل {detail.kind === 'manga' ? 'الفصول' : 'الحلقات'} متوفرة في مكتبتك.
           </p>

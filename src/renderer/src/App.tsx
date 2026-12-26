@@ -139,15 +139,11 @@ export default function App() {
   return (
     <div dir="rtl" className="flex h-screen overflow-hidden bg-bg text-ink">
       <Sidebar page={page} onNavigate={navigate} info={info} />
-      <main className="relative flex min-w-0 flex-1 flex-col">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-brand/15 blur-3xl"
-        />
-        <header className="relative z-10 flex items-center justify-between gap-4 border-b border-border/70 bg-surface/50 px-8 py-4 backdrop-blur">
+      <main className="relative flex min-w-0 flex-1 flex-col bg-bg">
+        <header className="relative z-10 flex items-center justify-between gap-4 border-b border-neutral-800/80 bg-black/60 px-8 py-4 backdrop-blur-xl">
           <div className="min-w-0">
-            <h1 className="text-xl font-extrabold">{meta.title}</h1>
-            <p className="mt-0.5 text-sm text-muted">{meta.subtitle}</p>
+            <h1 className="truncate text-xl font-bold text-white">{meta.title}</h1>
+            <p className="mt-0.5 truncate text-sm text-neutral-400">{meta.subtitle}</p>
           </div>
           <div className="flex shrink-0 items-center gap-3">
             {page !== 'settings' && (
@@ -160,19 +156,19 @@ export default function App() {
                 إضافة عمل
               </button>
             )}
-            <div className="hidden items-center gap-2 rounded-full border border-border bg-surface-2/80 px-4 py-1.5 text-xs text-muted lg:flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            <div className="hidden items-center gap-2 rounded-full bg-white/5 px-4 py-1.5 text-xs font-medium text-neutral-300 lg:flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-success" />
               محلي • يعمل بدون إنترنت
             </div>
           </div>
         </header>
         <div className="relative z-10 min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-6xl px-8 py-8">
+          <div className="mx-auto w-full max-w-[1440px] px-8 py-8">
             {actionError && (
               <div
                 data-testid="action-error"
                 role="alert"
-                className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-xs font-semibold text-red-300"
+                className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-xs font-semibold text-danger"
               >
                 <span>{actionError}</span>
                 <button

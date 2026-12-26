@@ -152,7 +152,7 @@ export function SourceForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="mb-1.5 block text-xs font-semibold text-muted">مجلد {units}</label>
+        <label className="mb-2 block text-xs font-medium text-neutral-300">مجلد {units}</label>
         <div className="flex gap-2">
           <input
             dir="ltr"
@@ -164,7 +164,7 @@ export function SourceForm({
             aria-label={isManga ? 'مسار مجلد الفصول' : 'مسار مجلد الحلقات'}
           />
           {!lockFolder && (
-            <button type="button" onClick={() => void handlePickFolder()} className="btn btn-secondary shrink-0">
+            <button type="button" onClick={() => void handlePickFolder()} className="btn btn-secondary h-11 shrink-0">
               <FolderOpen size={16} />
               اختيار مجلد
             </button>
@@ -173,7 +173,7 @@ export function SourceForm({
       </div>
 
       <div>
-        <label className="mb-1.5 block text-xs font-semibold text-muted">نمط التسمية</label>
+        <label className="mb-2 block text-xs font-medium text-neutral-300">نمط التسمية</label>
         <input
           dir="ltr"
           value={pattern}
@@ -186,17 +186,17 @@ export function SourceForm({
           aria-label="نمط التسمية"
         />
         {isManga ? (
-          <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-            <code dir="ltr" className="rounded bg-surface-2 px-1">{'{n}'}</code> = رقم الفصل (مثال:{' '}
-            <code dir="ltr" className="rounded bg-surface-2 px-1">{'Ch {n}'}</code> أو{' '}
-            <code dir="ltr" className="rounded bg-surface-2 px-1">{'Chapter {n}'}</code>). المدعوم: ملفات CBZ
+          <p className="mt-2 text-[11px] leading-relaxed text-neutral-400">
+            <code dir="ltr" className="rounded bg-neutral-800 px-1 text-neutral-200">{'{n}'}</code> = رقم الفصل (مثال:{' '}
+            <code dir="ltr" className="rounded bg-neutral-800 px-1 text-neutral-200">{'Ch {n}'}</code> أو{' '}
+            <code dir="ltr" className="rounded bg-neutral-800 px-1 text-neutral-200">{'Chapter {n}'}</code>). المدعوم: ملفات CBZ
             وZIP ومجلدات الصور. اتركه فارغاً لمجلد فصل واحد: الوحدة = الفصل 1.
           </p>
         ) : (
-          <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-            <code dir="ltr" className="rounded bg-surface-2 px-1">{'{n}'}</code> = رقم الحلقة (مثال:{' '}
-            <code dir="ltr" className="rounded bg-surface-2 px-1">{'EP {n}'}</code> أو{' '}
-            <code dir="ltr" className="rounded bg-surface-2 px-1">{'S{season}E{n}'}</code>). اتركه فارغاً
+          <p className="mt-2 text-[11px] leading-relaxed text-neutral-400">
+            <code dir="ltr" className="rounded bg-neutral-800 px-1 text-neutral-200">{'{n}'}</code> = رقم الحلقة (مثال:{' '}
+            <code dir="ltr" className="rounded bg-neutral-800 px-1 text-neutral-200">{'EP {n}'}</code> أو{' '}
+            <code dir="ltr" className="rounded bg-neutral-800 px-1 text-neutral-200">{'S{season}E{n}'}</code>). اتركه فارغاً
             لمجلد فيلم واحد: كل ملف = الحلقة 1.
           </p>
         )}
@@ -204,7 +204,7 @@ export function SourceForm({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div>
-          <label className="mb-1.5 block text-xs font-semibold text-muted">{firstLabel}</label>
+          <label className="mb-2 block text-xs font-medium text-neutral-300">{firstLabel}</label>
           <input
             type="number"
             min={1}
@@ -216,7 +216,7 @@ export function SourceForm({
           />
         </div>
         <div>
-          <label className="mb-1.5 block text-xs font-semibold text-muted">{lastLabel} (اختياري)</label>
+          <label className="mb-2 block text-xs font-medium text-neutral-300">{lastLabel} (اختياري)</label>
           <input
             type="number"
             min={1}
@@ -229,7 +229,7 @@ export function SourceForm({
           />
         </div>
         <div>
-          <label className="mb-1.5 block text-xs font-semibold text-muted">إزاحة الترقيم</label>
+          <label className="mb-2 block text-xs font-medium text-neutral-300">إزاحة الترقيم</label>
           <input
             type="number"
             dir="ltr"
@@ -241,31 +241,31 @@ export function SourceForm({
           />
         </div>
       </div>
-      {fieldsError && <p className="text-xs font-semibold text-amber-300">{fieldsError}</p>}
+      {fieldsError && <p className="text-xs font-semibold text-warning">{fieldsError}</p>}
 
       {folderPath.trim() !== '' && (
-        <div className="rounded-2xl border border-border bg-surface-2/40 p-4">
+        <div className="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="chip">{isManga ? 'ملفات الفصول' : 'ملفات الفيديو'}: {preview?.totalVideos ?? '…'}</span>
             {preview && (
               <>
-                <span className="chip border-emerald-400/30 text-emerald-300">
+                <span className="chip text-success">
                   مطابق: {preview.matchedCount}
                 </span>
                 {preview.unmatchedCount > 0 && (
-                  <span className="chip border-amber-400/30 text-amber-300">
+                  <span className="chip text-warning">
                     غير مطابق: {preview.unmatchedCount}
                   </span>
                 )}
               </>
             )}
-            {previewBusy && <LoaderCircle size={15} className="animate-spin text-brand-2" />}
+            {previewBusy && <LoaderCircle size={15} className="animate-spin text-neutral-300" />}
           </div>
 
-          {previewError && <p className="mt-3 text-xs font-semibold text-red-300">{previewError}</p>}
+          {previewError && <p className="mt-3 text-xs font-semibold text-danger">{previewError}</p>}
 
           {preview && !preview.folderExists && (
-            <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-amber-300">
+            <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-warning">
               <TriangleAlert size={15} /> المجلد غير موجود أو لا يمكن قراءته.
             </p>
           )}
@@ -273,16 +273,16 @@ export function SourceForm({
           {preview && preview.folderExists && (
             <div className="mt-3 space-y-2">
               {autoFailed && (
-                <p className="flex items-start gap-2 text-xs leading-relaxed text-amber-300">
+                <p className="flex items-start gap-2 text-xs leading-relaxed text-warning">
                   <TriangleAlert size={15} className="mt-0.5 shrink-0" />
                   لم أتعرف على النمط تلقائياً. اكتب النمط يدوياً (مثل{' '}
                   <code dir="ltr">{isManga ? 'Ch {n}' : 'EP {n}'}</code>)، أو اتركه فارغاً إن كانت كل
                   الوحدات في المجلد {isManga ? 'لفصل واحد (الوحدة = الفصل 1)' : 'لفيلم واحد (كل ملف = الحلقة 1)'}.
                 </p>
               )}
-              {preview.patternError && <p className="text-xs font-semibold text-red-300">{preview.patternError}</p>}
+              {preview.patternError && <p className="text-xs font-semibold text-danger">{preview.patternError}</p>}
               {!preview.patternError && preview.totalVideos === 0 && (
-                <p className="text-xs text-muted">
+                <p className="text-xs text-neutral-400">
                   {isManga
                     ? 'لا توجد ملفات CBZ/ZIP أو مجلدات صور في هذا المجلد.'
                     : 'لا توجد ملفات فيديو في هذا المجلد.'}
@@ -292,7 +292,7 @@ export function SourceForm({
                 <p
                   className={
                     'flex items-start gap-2 text-xs leading-relaxed ' +
-                    (preview.totalVideos > 1 ? 'text-amber-300' : 'text-muted')
+                    (preview.totalVideos > 1 ? 'text-warning' : 'text-neutral-400')
                   }
                 >
                   {preview.totalVideos > 1 ? (
@@ -310,7 +310,7 @@ export function SourceForm({
                 </p>
               )}
               {preview.duplicates.length > 0 && (
-                <p className="flex items-start gap-2 text-xs leading-relaxed text-amber-300">
+                <p className="flex items-start gap-2 text-xs leading-relaxed text-warning">
                   <TriangleAlert size={15} className="mt-0.5 shrink-0" />
                   أكثر من ملف لنفس الرقم: {preview.duplicates.map(formatNumber).join('، ')}
                 </p>
@@ -320,28 +320,28 @@ export function SourceForm({
                   {preview.files.map((file, index) => (
                     <li
                       key={`${file.name}-${index}`}
-                      className="flex items-center justify-between gap-3 rounded-lg px-2 py-1 text-[11px] odd:bg-surface-2/40"
+                      className="flex items-center justify-between gap-3 rounded-md px-2 py-1 text-[11px] odd:bg-white/5"
                     >
-                      <span dir="ltr" title={file.name} className="min-w-0 flex-1 truncate text-right text-muted">
+                      <span dir="ltr" title={file.name} className="min-w-0 flex-1 truncate text-right text-neutral-400">
                         {file.name}
                       </span>
-                      <span className="shrink-0 text-muted/70">{formatBytes(file.sizeBytes)}</span>
+                      <span className="shrink-0 text-neutral-500">{formatBytes(file.sizeBytes)}</span>
                       {file.matched ? (
-                        <span className="shrink-0 font-bold text-brand-2">
+                        <span className="shrink-0 font-bold text-white">
                           {unitCap}{' '}
                           {file.numberTo != null && file.number != null && file.numberTo > file.number
                             ? `${formatNumber(file.number)}–${formatNumber(file.numberTo)}`
                             : formatNumber(file.number ?? 0)}
                         </span>
                       ) : (
-                        <span className="shrink-0 font-semibold text-amber-300/80">غير مطابق</span>
+                        <span className="shrink-0 font-semibold text-warning/80">غير مطابق</span>
                       )}
                     </li>
                   ))}
                 </ul>
               )}
               {preview.truncated && (
-                <p className="text-[11px] text-muted">تُعرض أول {preview.files.length} ملف من {preview.totalVideos}.</p>
+                <p className="text-[11px] text-neutral-400">تُعرض أول {preview.files.length} ملف من {preview.totalVideos}.</p>
               )}
             </div>
           )}
@@ -349,7 +349,7 @@ export function SourceForm({
       )}
 
       {submitError && (
-        <p className="rounded-xl border border-red-400/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-semibold text-red-300">
+        <p className="rounded-lg border border-red-400/30 bg-red-950/40 px-3.5 py-2.5 text-xs font-semibold text-danger">
           {submitError}
         </p>
       )}

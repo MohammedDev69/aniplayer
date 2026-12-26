@@ -18,8 +18,7 @@ export function Cover({ url, alt, className = '', iconSize = 28 }: CoverProps) {
       <div
         aria-hidden
         className={
-          'flex items-center justify-center bg-linear-to-br from-brand/25 via-surface-2 to-surface text-muted/50 ' +
-          className
+          'flex items-center justify-center bg-neutral-900 text-neutral-600 ' + className
         }
       >
         <Film size={iconSize} />

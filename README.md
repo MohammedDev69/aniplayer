@@ -36,6 +36,7 @@ src/
 scripts/      setup-mpv.mjs لتنزيل mpv + build-installer.mjs لبناء المثبت المخصص
 build/        icon.ico / icon.png + installer/ (installer.nsi ولوحات الواجهة BMP)
 docs/PLAN.md  الخطة المعمارية وخارطة المراحل
+DESIGN.md     دليل نظام التصميم الجديد (ألوان، خطوط، مكوّنات، خطة التطبيق)
 ```
 
 ## الحالة
@@ -46,10 +47,11 @@ docs/PLAN.md  الخطة المعمارية وخارطة المراحل
 - [x] المرحلة 3: التنقل بين المواسم من شريط السلسلة + تخطي المقدمة (يدوي/تلقائي من داخل المشغل) + حفظ تفضيلات الصوت والترجمة لكل عمل
 - [x] المرحلة 4: قارئ المانجا (CBZ/ZIP/مجلدات صور) + حفظ صفحة القراءة + تعليم الفصل مقروءاً + «أكمل القراءة» + الفصول الناقصة
 - [x] المرحلة 5: إعادة فحص تلقائي عند الفتح + تحديث البيانات من AniList + نسخ احتياطي/استيراد + CSP إنتاج مشددة + أيقونة + مثبت AniPlayer مخصص (NSIS، واجهة عربية RTL) مع mpv مضمّن
+- [x] المرحلة 6: التصميم الجديد — نظام داكن أحادي اللون مستوحى من WitAnime (راجع [DESIGN.md](DESIGN.md)): خلفية `#0d0d0d` وأسطح رمادية، الأبيض كلون الإجراء الأساسي، Cairo، لافتة Hero، بطاقات بوستر 16:9 و2:3، وإعادة تنسيق المكتبة وصفحة العمل والمشغل والقارئ والإعدادات
 
 ## التغليف والتوزيع
 
-- `npm run dist` = `npm run build` ← `electron-builder --dir --win --x64` (ينتج `dist/win-unpacked`) ← `node scripts/build-installer.mjs` (يترجم `build/installer/installer.nsi` بـ makensis وينتج `dist/AniPlayer-Setup-0.6.0.exe`).
+- `npm run dist` = `npm run build` ← `electron-builder --dir --win --x64` (ينتج `dist/win-unpacked`) ← `node scripts/build-installer.mjs` (يترجم `build/installer/installer.nsi` بـ makensis وينتج `dist/AniPlayer-Setup-0.7.0.exe`).
 - يبحث `build-installer.mjs` عن `makensis` بالترتيب: متغير البيئة `MAKENSIS`، ثم ذاكرة electron-builder المؤقتة، ثم `C:\Program Files (x86)\NSIS\makensis.exe` (NSIS 3 بخطوط عربية).
 - **المثبت المخصص** (لكل مستخدم، بدون صلاحيات مدير، بدون UAC):
   - واجهة عربية RTL كاملة بخط Cairo: صفحة ترحيب بلوحة جانبية بنفسجية («AniPlayer — مكتبتك للأنمي والمانجا»)، صفحة خيارات (اختصار سطح المكتب + اختصار قائمة ابدأ، محددان افتراضياً)، صفحة مجلد التثبيت (`%LOCALAPPDATA%\Programs\AniPlayer` افتراضياً)، صفحة نسخ الملفات، صفحة إنهاء مع «تشغيل AniPlayer الآن».

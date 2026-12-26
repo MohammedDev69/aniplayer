@@ -208,7 +208,7 @@ export function PlayerApp() {
   }
 
   if (!stateNow) {
-    return <div dir="rtl" className="player-root bg-[#07060d]" />
+    return <div dir="rtl" className="player-root bg-neutral-950" />
   }
 
   const chromeVisible = controlsVisible || pinned
@@ -261,11 +261,11 @@ export function PlayerApp() {
     >
       {/* خلفية معتمة أثناء التحميل (الفيديو يرسمها mpv خلف الطبقة عند التشغيل) */}
       {showBackdrop && (
-        <div className="absolute inset-0 z-0 flex flex-col items-center justify-center gap-4 bg-[#07060d]">
-          <LoaderCircle size={34} className="animate-spin text-brand-2" />
+        <div className="absolute inset-0 z-0 flex flex-col items-center justify-center gap-4 bg-neutral-950">
+          <LoaderCircle size={34} className="animate-spin text-white" />
           <div className="text-center">
-            <p className="text-sm font-bold">{stateNow.titleName}</p>
-            <p className="mt-1 text-xs text-muted">
+            <p className="text-sm font-bold text-white">{stateNow.titleName}</p>
+            <p className="mt-1 text-xs text-neutral-400">
               جارٍ تحميل {unit} {stateNow.number !== null ? formatNumber(stateNow.number) : ''}...
             </p>
           </div>
@@ -274,17 +274,17 @@ export function PlayerApp() {
 
       {/* خطأ */}
       {status === 'error' && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#07060d] p-6">
-          <div className="w-full max-w-lg rounded-3xl border border-red-400/25 bg-surface/95 p-6 text-center shadow-2xl">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-500/15 text-red-300">
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-neutral-950 p-6">
+          <div className="w-full max-w-lg rounded-2xl border border-red-400/25 bg-neutral-900/95 p-6 text-center shadow-2xl shadow-black/80">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-950/40 text-danger">
               <TriangleAlert size={26} />
             </span>
-            <h2 className="mt-4 text-lg font-extrabold">تعذّر تشغيل المشغّل</h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted">{stateNow.error}</p>
+            <h2 className="mt-4 text-lg font-bold text-white">تعذّر تشغيل المشغّل</h2>
+            <p className="mt-2 text-sm leading-relaxed text-neutral-400">{stateNow.error}</p>
             {stateNow.errorCode === 'mpv-missing' && (
               <code
                 dir="ltr"
-                className="mt-3 inline-block rounded-xl border border-border bg-surface-2 px-4 py-2 text-xs text-brand-2"
+                className="mt-3 inline-block rounded-lg bg-neutral-800 px-4 py-2 text-xs text-neutral-200"
               >
                 npm run setup:mpv
               </code>
@@ -301,11 +301,11 @@ export function PlayerApp() {
       {/* نهاية الحلقة */}
       {status === 'ended' && (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/60 p-6">
-          <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#12101c]/95 p-6 text-center shadow-2xl">
-            <h2 className="text-xl font-extrabold">
+          <div className="w-full max-w-md rounded-2xl border border-neutral-800 bg-neutral-900/95 p-6 text-center shadow-2xl shadow-black/80">
+            <h2 className="text-xl font-bold text-white">
               انتهت {unit} {stateNow.number !== null ? formatNumber(stateNow.number) : ''}
             </h2>
-            <p className="mt-1.5 text-xs text-muted">
+            <p className="mt-2 text-sm text-neutral-400">
               {stateNow.nextNumber !== null
                 ? 'هل تريد المتابعة إلى التالية؟'
                 : `لا توجد ${stateNow.kind === 'manga' ? 'فصول' : 'حلقات'} تالية متاحة في مكتبتك.`}
@@ -313,7 +313,7 @@ export function PlayerApp() {
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
               {stateNow.nextNumber !== null && (
                 <button type="button" data-testid="ended-next" onClick={() => send({ type: 'next' })} className="btn btn-primary">
-                  <Play size={16} className="fill-white" />
+                  <Play size={16} className="fill-black" />
                   {unit} التالية: {formatNumber(stateNow.nextNumber)}
                 </button>
               )}
@@ -332,7 +332,7 @@ export function PlayerApp() {
       {/* رسالة مؤقتة */}
       {toast && (
         <div className="pointer-events-none absolute inset-x-0 top-16 z-30 flex justify-center">
-          <div className="rounded-full border border-white/10 bg-black/75 px-4 py-2 text-xs font-semibold text-white/90 backdrop-blur">
+          <div className="rounded-xl bg-neutral-800 px-4 py-2.5 text-xs font-medium text-neutral-200 shadow-2xl shadow-black/80">
             {toast}
           </div>
         </div>
@@ -347,15 +347,18 @@ export function PlayerApp() {
         style={{ WebkitAppRegion: 'drag' } as CSSProperties}
       >
         <div className="min-w-0">
-          <p className="truncate text-sm font-extrabold drop-shadow">{stateNow.titleName}</p>
-          <p className="mt-0.5 truncate text-[11px] font-semibold text-white/75">
-            {unit} {stateNow.number !== null ? formatNumber(stateNow.number) : ''}
-            {stateNow.fileName ? (
-              <span dir="ltr" className="ms-2 inline-block max-w-[46vw] truncate align-bottom text-white/50">
-                • {stateNow.fileName}
-              </span>
-            ) : null}
+          <p className="text-[10px] font-bold text-neutral-300">تشاهد الآن</p>
+          <p className="mt-0.5 flex min-w-0 items-baseline gap-1.5 text-sm font-bold text-white drop-shadow">
+            <span className="truncate">{stateNow.titleName}</span>
+            <span className="shrink-0 font-medium text-neutral-300">
+              {unit} {stateNow.number !== null ? formatNumber(stateNow.number) : ''}
+            </span>
           </p>
+          {stateNow.fileName && (
+            <p dir="ltr" className="mt-0.5 max-w-[46vw] truncate text-left text-[11px] text-neutral-400">
+              {stateNow.fileName}
+            </p>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1" style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
           <WindowButton label="تصغير" testId="win-minimize" onClick={() => winAction('minimize')}>
@@ -379,22 +382,22 @@ export function PlayerApp() {
         data-testid="episodes-drawer"
         data-open={episodesOpen ? '1' : '0'}
         className={
-          'absolute inset-y-0 start-0 z-30 flex w-[min(380px,88vw)] flex-col border-e border-white/10 bg-[#0b0912]/95 backdrop-blur-md transition-transform duration-200 ' +
+          'absolute inset-y-0 start-0 z-30 flex w-[min(380px,88vw)] flex-col border-e border-neutral-800 bg-neutral-950/95 backdrop-blur-xl transition-transform duration-200 ' +
           (episodesOpen ? 'translate-x-0' : 'pointer-events-none translate-x-full')
         }
         aria-hidden={!episodesOpen}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
+        <div className="flex items-center justify-between border-b border-neutral-800 px-4 py-4">
           <div className="min-w-0">
-            <h2 className="text-sm font-extrabold">{stateNow.kind === 'manga' ? 'الفصول' : 'الحلقات'}</h2>
-            <p className="mt-0.5 truncate text-[11px] text-muted">{stateNow.titleName}</p>
+            <h2 className="text-sm font-bold text-white">{stateNow.kind === 'manga' ? 'الفصول' : 'الحلقات'}</h2>
+            <p className="mt-0.5 truncate text-[11px] text-neutral-400">{stateNow.titleName}</p>
           </div>
           <button
             type="button"
             data-testid="drawer-close"
             aria-label="إغلاق القائمة"
             onClick={() => setEpisodesOpen(false)}
-            className="grid h-9 w-9 place-items-center rounded-xl text-muted transition-colors hover:bg-white/10 hover:text-white"
+            className="icon-btn h-9 w-9"
           >
             <X size={17} />
           </button>
@@ -422,23 +425,23 @@ export function PlayerApp() {
                     setEpisodesOpen(false)
                   }}
                   className={
-                    'relative flex h-[62px] flex-col items-center justify-center rounded-xl border transition-colors ' +
+                    'relative flex h-[62px] flex-col items-center justify-center rounded-lg transition-colors ' +
                     (isCurrent
-                      ? 'border-brand-2 bg-brand/30 text-white'
+                      ? 'bg-white text-black'
                       : available
                         ? episode.finished
-                          ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/20'
-                          : 'border-white/15 bg-white/5 text-white/90 hover:border-brand/50 hover:bg-brand/15'
-                        : 'cursor-default border-dashed border-white/10 bg-transparent text-white/25')
+                          ? 'bg-neutral-900 text-white ring-1 ring-inset ring-white/15 hover:bg-neutral-800'
+                          : 'bg-neutral-900 text-white hover:bg-neutral-800'
+                        : 'cursor-default border border-dashed border-neutral-800 bg-transparent text-neutral-600')
                   }
                 >
-                  <span className="text-sm font-extrabold tabular-nums">{formatNumber(episode.number)}</span>
-                  <span className="mt-0.5 text-[9px] font-semibold text-white/55">
+                  <span className="text-sm font-bold tabular-nums">{formatNumber(episode.number)}</span>
+                  <span className={'mt-0.5 text-[9px] font-semibold ' + (isCurrent ? 'text-neutral-600' : !available ? 'text-neutral-600' : episode.finished ? 'text-success' : 'text-neutral-400')}>
                     {episode.finished && !isCurrent ? 'مُشاهدة' : available ? (isCurrent ? 'يعمل الآن' : 'متاح') : episode.status === 'missing' ? 'غير موجود' : 'قريباً'}
                   </span>
                   {fraction > 0 && !isCurrent && (
                     <span className="absolute inset-x-2 bottom-1 h-0.5 overflow-hidden rounded-full bg-white/15">
-                      <span className="block h-full rounded-full bg-brand-2" style={{ width: `${fraction * 100}%` }} />
+                      <span className="block h-full rounded-full bg-white" style={{ width: `${fraction * 100}%` }} />
                     </span>
                   )}
                 </button>
@@ -454,7 +457,7 @@ export function PlayerApp() {
           type="button"
           data-testid="skip-intro"
           onClick={() => send({ type: 'seek', position: marks.introEnd! })}
-          className="absolute bottom-28 start-4 z-20 inline-flex items-center gap-2 rounded-xl border border-white/15 bg-black/70 px-4 py-2.5 text-xs font-extrabold text-white shadow-xl backdrop-blur transition-colors hover:border-brand/50 hover:bg-brand/25"
+          className="absolute bottom-28 start-4 z-20 inline-flex items-center gap-2 rounded-lg border border-white/15 bg-black/70 px-4 py-2.5 text-xs font-bold text-white shadow-2xl shadow-black/60 backdrop-blur-md transition-colors hover:bg-white hover:text-black"
         >
           <SkipForward size={16} />
           تخطي المقدمة
@@ -467,7 +470,7 @@ export function PlayerApp() {
           'absolute inset-x-0 bottom-0 z-20 px-4 pb-3 pt-12 transition-opacity duration-200 ' +
           (chromeVisible ? 'opacity-100' : 'pointer-events-none opacity-0')
         }
-        style={{ background: 'linear-gradient(to top, rgba(5,4,12,0.97), rgba(5,4,12,0.62) 55%, transparent)' }}
+        style={{ background: 'linear-gradient(to top, rgba(13,13,13,0.97), rgba(13,13,13,0.62) 55%, transparent)' }}
       >
         {menu === 'marks' && (
           <MenuPanel
@@ -494,7 +497,7 @@ export function PlayerApp() {
                 type="button"
                 data-testid="mark-start"
                 onClick={handleMarkStart}
-                className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-right text-xs font-semibold text-white/85 transition-colors hover:border-brand/40 hover:bg-brand/15"
+                className="w-full rounded-lg border border-neutral-800 bg-white/5 px-3 py-2 text-right text-xs font-medium text-neutral-200 transition-colors hover:bg-neutral-800 hover:text-white"
               >
                 تعيين البداية عند {formatTime(stateNow.position)}
               </button>
@@ -502,7 +505,7 @@ export function PlayerApp() {
                 type="button"
                 data-testid="mark-end"
                 onClick={handleMarkEnd}
-                className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-right text-xs font-semibold text-white/85 transition-colors hover:border-brand/40 hover:bg-brand/15"
+                className="w-full rounded-lg border border-neutral-800 bg-white/5 px-3 py-2 text-right text-xs font-medium text-neutral-200 transition-colors hover:bg-neutral-800 hover:text-white"
               >
                 تعيين النهاية عند {formatTime(stateNow.position)}
               </button>
@@ -511,12 +514,12 @@ export function PlayerApp() {
                   type="button"
                   data-testid="mark-clear"
                   onClick={handleMarkClear}
-                  className="w-full rounded-xl px-3 py-2 text-right text-xs font-semibold text-red-300/90 transition-colors hover:bg-red-500/10"
+                  className="w-full rounded-lg px-3 py-2 text-right text-xs font-medium text-danger transition-colors hover:bg-red-950/40"
                 >
                   مسح علامة المقدمة
                 </button>
               )}
-              {marksError && <p className="px-2 pt-1 text-[11px] leading-relaxed text-amber-300">{marksError}</p>}
+              {marksError && <p className="px-2 pt-1 text-[11px] leading-relaxed text-warning">{marksError}</p>}
               <div className="my-1.5 h-px bg-white/10" />
               <button
                 type="button"
@@ -524,16 +527,16 @@ export function PlayerApp() {
                 data-on={stateNow.autoSkipIntro ? '1' : '0'}
                 aria-pressed={stateNow.autoSkipIntro}
                 onClick={() => send({ type: 'set-auto-skip-intro', enabled: !stateNow.autoSkipIntro })}
-                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-white/85 transition-colors hover:bg-white/10"
+                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-neutral-200 transition-colors hover:bg-white/10"
               >
                 <span>تخطي المقدمة تلقائياً</span>
                 <span
                   className={
-                    'h-2.5 w-2.5 rounded-full ' + (stateNow.autoSkipIntro ? 'bg-brand-2 shadow-[0_0_8px_rgba(192,132,252,0.9)]' : 'bg-white/25')
+                    'h-2.5 w-2.5 rounded-full ' + (stateNow.autoSkipIntro ? 'bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]' : 'bg-neutral-600')
                   }
                 />
               </button>
-              <p className="px-2 pt-1 text-[10px] leading-relaxed text-white/45">
+              <p className="px-2 pt-1 text-[10px] leading-relaxed text-neutral-500">
                 تُحفظ العلامة لكل العمل وتُطبَّق على جميع حلقاته. زر التخطي يظهر أثناء المقدمة، والمفتاح S يخطيها أيضاً.
               </p>
             </div>
@@ -547,7 +550,7 @@ export function PlayerApp() {
             onClose={() => setMenu(null)}
           >
             <div className="px-1.5 pb-2">
-              <p className="px-1.5 pb-1.5 text-[11px] font-bold text-white/60">سرعة التشغيل</p>
+              <p className="px-1.5 pb-1.5 text-xs font-bold text-neutral-400">سرعة التشغيل</p>
               <div className="flex flex-wrap gap-1.5" data-testid="speed-options">
                 {SPEED_OPTIONS.map((value) => {
                   const active = Math.abs(stateNow.speed - value) < 0.01
@@ -560,10 +563,10 @@ export function PlayerApp() {
                       aria-pressed={active}
                       onClick={() => send({ type: 'set-speed', speed: value })}
                       className={
-                        'rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold transition-colors ' +
+                        'rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors ' +
                         (active
-                          ? 'border-brand-2 bg-brand/30 text-white'
-                          : 'border-white/10 bg-white/5 text-white/70 hover:bg-white/10')
+                          ? 'border-white bg-white text-black'
+                          : 'border-neutral-800 bg-white/5 text-neutral-300 hover:bg-neutral-800 hover:text-white')
                       }
                     >
                       {value === 1 ? 'عادي 1x' : `${value}x`}
@@ -673,14 +676,14 @@ export function PlayerApp() {
             aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}
             disabled={status === 'loading' || status === 'starting' || status === 'error'}
             onClick={() => send({ type: 'toggle-pause' })}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-linear-to-br from-brand to-violet-500 text-white shadow-[0_8px_24px_-8px_rgba(139,92,246,0.9)] transition hover:brightness-110 disabled:opacity-50"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-black shadow-2xl shadow-black/50 transition hover:bg-neutral-200 active:scale-95 disabled:opacity-50"
           >
             {status === 'loading' || status === 'starting' ? (
               <LoaderCircle size={19} className="animate-spin" />
             ) : isPlaying ? (
-              <Pause size={19} className="fill-white" />
+              <Pause size={19} className="fill-black" />
             ) : (
-              <Play size={19} className="fill-white" />
+              <Play size={19} className="fill-black" />
             )}
           </button>
 
@@ -761,11 +764,11 @@ export function PlayerApp() {
             className={
               'hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors md:inline-flex ' +
               (stateNow.autoNext
-                ? 'border-brand/40 bg-brand/20 text-brand-2'
-                : 'border-white/15 bg-white/5 text-white/50 hover:text-white/80')
+                ? 'border-white bg-white text-black'
+                : 'border-white/15 bg-white/5 text-white/60 hover:text-white')
             }
           >
-            <span className={'h-1.5 w-1.5 rounded-full ' + (stateNow.autoNext ? 'bg-brand-2' : 'bg-white/30')} />
+            <span className={'h-1.5 w-1.5 rounded-full ' + (stateNow.autoNext ? 'bg-black' : 'bg-white/40')} />
             التالية تلقائياً
           </button>
 
@@ -779,13 +782,13 @@ export function PlayerApp() {
               setMenu(menu === 'speed' ? null : 'speed')
             }}
             className={
-              'relative grid h-9 w-9 place-items-center rounded-xl transition-colors hover:bg-white/10 hover:text-white ' +
-              (menu === 'speed' ? 'bg-white/15 text-brand-2' : 'text-white/80')
+              'relative grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-white/10 hover:text-white ' +
+              (menu === 'speed' ? 'bg-white text-black' : 'text-white/80')
             }
           >
             <Gauge size={17} />
             {Math.abs(stateNow.speed - 1) > 0.01 && (
-              <span className="absolute end-0.5 top-1 h-1.5 w-1.5 rounded-full bg-brand-2" />
+              <span className={'absolute end-0.5 top-1 h-1.5 w-1.5 rounded-full ' + (menu === 'speed' ? 'bg-black' : 'bg-white')} />
             )}
           </button>
           <button
@@ -798,13 +801,13 @@ export function PlayerApp() {
               setMenu(menu === 'marks' ? null : 'marks')
             }}
             className={
-              'relative grid h-9 w-9 place-items-center rounded-xl transition-colors hover:bg-white/10 hover:text-white ' +
-              (menu === 'marks' ? 'bg-white/15 text-brand-2' : 'text-white/80')
+              'relative grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-white/10 hover:text-white ' +
+              (menu === 'marks' ? 'bg-white text-black' : 'text-white/80')
             }
           >
             <Bookmark size={17} />
             {marks.introEnd !== null && (
-              <span className="absolute end-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-brand-2" />
+              <span className={'absolute end-1.5 top-1.5 h-1.5 w-1.5 rounded-full ' + (menu === 'marks' ? 'bg-black' : 'bg-white')} />
             )}
           </button>
           {hasAudio && (
@@ -815,8 +818,8 @@ export function PlayerApp() {
               title="مسار الصوت"
               onClick={() => setMenu(menu === 'audio' ? null : 'audio')}
               className={
-                'relative grid h-9 w-9 place-items-center rounded-xl transition-colors hover:bg-white/10 hover:text-white ' +
-                (menu === 'audio' ? 'bg-white/15 text-brand-2' : 'text-white/80')
+                'relative grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-white/10 hover:text-white ' +
+                (menu === 'audio' ? 'bg-white text-black' : 'text-white/80')
               }
             >
               <AudioLines size={17} />
@@ -830,8 +833,8 @@ export function PlayerApp() {
               title="الترجمة"
               onClick={() => setMenu(menu === 'subs' ? null : 'subs')}
               className={
-                'relative grid h-9 w-9 place-items-center rounded-xl transition-colors hover:bg-white/10 hover:text-white ' +
-                (menu === 'subs' ? 'bg-white/15 text-brand-2' : 'text-white/80')
+                'relative grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-white/10 hover:text-white ' +
+                (menu === 'subs' ? 'bg-white text-black' : 'text-white/80')
               }
             >
               <Captions size={18} />
@@ -847,12 +850,12 @@ export function PlayerApp() {
               setEpisodesOpen((open) => !open)
             }}
             className={
-              'relative grid h-9 w-9 place-items-center rounded-xl transition-colors hover:bg-white/10 hover:text-white ' +
-              (episodesOpen ? 'bg-white/15 text-brand-2' : 'text-white/80')
+              'relative grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-white/10 hover:text-white ' +
+              (episodesOpen ? 'bg-white text-black' : 'text-white/80')
             }
           >
             <ListVideo size={18} />
-            <span className="absolute -end-1 -top-1 rounded-full bg-brand px-1 text-[9px] font-extrabold leading-4 text-white">
+            <span className="absolute -end-1 -top-1 rounded-full bg-white px-1 text-[9px] font-bold leading-4 text-black">
               {availableCount}
             </span>
           </button>
@@ -913,7 +916,7 @@ function ControlButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+      className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
     >
       {children}
     </button>
@@ -934,11 +937,11 @@ function MenuPanel({
   return (
     <>
       <div className="fixed inset-0 z-20" onClick={onClose} aria-hidden />
-      <div className="absolute bottom-full end-0 z-30 mb-2 me-2 w-72 overflow-hidden rounded-2xl border border-white/10 bg-[#12101c]/95 shadow-2xl backdrop-blur-md">
-        <p className="border-b border-white/10 px-3.5 py-2.5 text-[11px] font-bold text-white/60">{title}</p>
+      <div className="absolute bottom-full end-0 z-30 mb-2 me-2 w-72 overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/95 shadow-2xl shadow-black/80 backdrop-blur-xl">
+        <p className="border-b border-neutral-800 px-3.5 py-2.5 text-xs font-bold text-neutral-400">{title}</p>
         <div className="max-h-72 overflow-y-auto p-1.5">{children}</div>
         {note && (
-          <p className="border-t border-white/10 px-3.5 py-2 text-[10px] leading-relaxed text-white/45">{note}</p>
+          <p className="border-t border-neutral-800 px-3.5 py-2 text-[10px] leading-relaxed text-neutral-500">{note}</p>
         )}
       </div>
     </>
@@ -958,8 +961,8 @@ function DelayRow({
 }) {
   const step = (delta: number): void => onChange(Math.round((value + delta) * 1000) / 1000)
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5">
-      <span className="text-[11px] font-bold text-white/70">{label}</span>
+    <div className="flex items-center justify-between gap-2 rounded-lg border border-neutral-800 bg-white/5 px-2.5 py-1.5">
+      <span className="text-xs font-bold text-neutral-300">{label}</span>
       <div className="flex items-center gap-1" dir="ltr">
         <button
           type="button"
@@ -1010,10 +1013,10 @@ function MenuItem({
       type="button"
       data-testid={testId}
       onClick={onClick}
-      className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-right text-xs font-semibold text-white/85 transition-colors hover:bg-white/10"
+      className={'flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-right text-xs font-medium text-neutral-200 transition-colors hover:bg-white/10 ' + (selected ? 'bg-white/5' : '')}
     >
       <span className="truncate">{label}</span>
-      {selected && <Check size={15} className="shrink-0 text-brand-2" />}
+      {selected && <Check size={15} className="shrink-0 text-white" />}
     </button>
   )
 }

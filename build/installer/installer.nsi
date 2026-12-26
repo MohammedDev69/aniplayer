@@ -12,7 +12,7 @@ Unicode true
 
 ; ===== إعدادات عامة (يمكن تجاوزها من سطر أوامر makensis) =====
 !ifndef VERSION
-  !define VERSION "0.6.0"
+  !define VERSION "0.7.0"
 !endif
 !ifndef ESTIMATED_SIZE_KB
   !define ESTIMATED_SIZE_KB 500000

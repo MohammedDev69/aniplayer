@@ -116,13 +116,13 @@ export function AddTitleModal({
   return (
     <Modal title={modalTitle} onClose={onClose}>
       {detailsLoading && !details ? (
-        <div className="flex flex-col items-center justify-center gap-3 py-16 text-sm text-muted">
-          <LoaderCircle size={26} className="animate-spin text-brand-2" />
+        <div className="flex flex-col items-center justify-center gap-3 py-16 text-sm text-neutral-400">
+          <LoaderCircle size={26} className="animate-spin text-white" />
           جارٍ جلب تفاصيل العمل من AniList...
         </div>
       ) : detailsError && !details ? (
         <div className="space-y-4 py-8 text-center">
-          <p className="mx-auto max-w-md rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">
+          <p className="mx-auto max-w-md rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-sm font-semibold text-danger">
             {detailsError}
           </p>
           <button type="button" onClick={() => setDetailsReq((n) => n + 1)} className="btn btn-secondary">
@@ -135,63 +135,89 @@ export function AddTitleModal({
             <button
               type="button"
               onClick={() => setDetails(null)}
-              className="btn btn-ghost -ms-2 mb-3 px-2 py-1.5 text-xs"
+              className="btn btn-ghost -ms-2 mb-4 px-2 py-1.5 text-xs"
             >
               <ArrowRight size={15} />
               رجوع إلى البحث
             </button>
           )}
 
-          <div className="flex gap-4">
+          <div className="flex flex-col gap-5 sm:flex-row">
             <Cover
               url={details.coverUrl}
               alt={displayTitle(details)}
-              className="h-36 w-24 shrink-0 rounded-xl border border-border object-cover"
+              className="h-44 w-32 shrink-0 self-start rounded-xl object-cover shadow-2xl shadow-black/50"
               iconSize={22}
             />
             <div className="min-w-0 flex-1">
-              <h3 className="text-xl font-extrabold leading-snug">{displayTitle(details)}</h3>
+              <h3 className="text-xl font-bold leading-snug text-white sm:text-2xl" dir="auto">
+                {displayTitle(details)}
+              </h3>
               {altTitle(details) && (
-                <p className="mt-0.5 text-xs text-muted" dir="auto">
+                <p className="mt-1 text-sm text-neutral-400" dir="auto">
                   {altTitle(details)}
                 </p>
               )}
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {details.year && <span className="chip">{details.year}</span>}
-                {formatLabel(details.format) && <span className="chip">{formatLabel(details.format)}</span>}
-                {statusLabel(details.status) && <span className="chip">{statusLabel(details.status)}</span>}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {formatLabel(details.format) && (
+                  <span className="inline-flex h-6 items-center rounded-md bg-white px-2 text-xs font-bold text-black">
+                    {formatLabel(details.format)}
+                  </span>
+                )}
+                {statusLabel(details.status) && (
+                  <span className="inline-flex h-6 items-center rounded-md bg-neutral-800 px-2 text-xs font-medium text-white">
+                    {statusLabel(details.status)}
+                  </span>
+                )}
+                {details.year && (
+                  <span className="inline-flex h-6 items-center rounded-md bg-black/60 px-2 text-xs font-bold text-white">
+                    {details.year}
+                  </span>
+                )}
                 {details.totalUnits != null && (
-                  <span className="chip">
+                  <span className="inline-flex h-6 items-center rounded-md bg-black/60 px-2 text-xs font-bold text-white">
                     {details.totalUnits} {unitLabel(details.kind)}
                   </span>
                 )}
-                {details.score != null && <span className="chip">التقييم {details.score}%</span>}
-                {details.studios[0] && <span className="chip">{details.studios[0]}</span>}
+                {details.score != null && (
+                  <span className="inline-flex h-6 items-center rounded-md bg-black/60 px-2 text-xs font-bold text-white">
+                    {details.score}%
+                  </span>
+                )}
               </div>
-              {details.genres.length > 0 && (
-                <p className="mt-2 text-[11px] text-muted">{details.genres.slice(0, 6).join(' • ')}</p>
+              {(details.studios[0] || details.genres.length > 0) && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {details.genres.slice(0, 6).map((genre) => (
+                    <span key={genre} className="rounded-full bg-white/10 px-3 py-1 text-xs text-neutral-200">
+                      {genre}
+                    </span>
+                  ))}
+                  {details.studios[0] && (
+                    <span className="text-xs text-neutral-400">{details.studios[0]}</span>
+                  )}
+                </div>
               )}
             </div>
           </div>
 
           {details.description && (
-            <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-muted" dir="auto">
+            <p className="mt-5 line-clamp-3 text-sm leading-relaxed text-neutral-300" dir="auto">
               {details.description}
             </p>
           )}
 
-          <div className="my-5 h-px bg-border/70" />
+          <div className="my-5 h-px bg-neutral-800" />
 
           {details.inLibrary ? (
-            <div className="rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-sm">
-              <p className="flex items-center gap-2 font-semibold text-emerald-300">
+            <div className="rounded-xl border border-success/30 bg-success/10 p-4 text-sm">
+              <p className="flex items-center gap-2 font-medium text-success">
                 <Check size={16} /> هذا العمل موجود بالفعل في مكتبتك.
               </p>
               <div className="mt-3 flex gap-2">
                 {details.libraryId && (
                   <button
                     type="button"
-                    className="btn btn-secondary py-2 text-xs"
+                    className="btn btn-primary px-4 py-2 text-xs"
                     onClick={() => onOpenExisting(details.libraryId!)}
                   >
                     فتح العمل
@@ -204,8 +230,8 @@ export function AddTitleModal({
             </div>
           ) : (
             <>
-              <h3 className="text-sm font-extrabold">المصدر: مجلد {unitPlural(details.kind)}</h3>
-              <p className="mb-4 mt-1 text-xs leading-relaxed text-muted">
+              <h3 className="text-base font-bold text-white">المصدر: مجلد {unitPlural(details.kind)}</h3>
+              <p className="mb-4 mt-1.5 text-xs leading-relaxed text-neutral-400">
                 اختر المجلد الذي يحتوي على ملفات {unitPlural(details.kind)} على جهازك، وسيُقترح نمط التسمية
                 تلقائياً مع معاينة فورية.
                 {details.kind === 'manga' && (
@@ -234,7 +260,7 @@ export function AddTitleModal({
       ) : (
         <div>
           {!initialAnilistId && (
-            <div className="inline-flex rounded-2xl border border-border bg-surface-2/50 p-1">
+            <div className="inline-flex rounded-lg bg-neutral-800 p-1">
               {(['anime', 'manga'] as MediaKind[]).map((item) => (
                 <button
                   key={item}
@@ -245,8 +271,10 @@ export function AddTitleModal({
                     setSearchError(null)
                   }}
                   className={
-                    'rounded-xl px-5 py-2 text-sm font-bold transition-colors ' +
-                    (kind === item ? 'bg-brand text-white shadow' : 'text-muted hover:text-ink')
+                    'rounded-md px-5 py-2 text-sm transition-colors ' +
+                    (kind === item
+                      ? 'bg-white font-bold text-black'
+                      : 'font-medium text-neutral-400 hover:text-white')
                   }
                 >
                   {item === 'anime' ? 'أنمي' : 'مانجا'}
@@ -256,32 +284,32 @@ export function AddTitleModal({
           )}
 
           <div className="relative mt-4">
-            <Search size={17} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted" />
+            <Search size={17} className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
             <input
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={kind === 'anime' ? 'ابحث عن أنمي... مثال: Jujutsu Kaisen' : 'ابحث عن مانجا... مثال: Berserk'}
-              className="field pe-10"
+              className="field ps-10"
               aria-label="بحث AniList"
             />
           </div>
 
           {searching && results === null && (
-            <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted">
-              <LoaderCircle size={18} className="animate-spin text-brand-2" />
+            <div className="flex items-center justify-center gap-2 py-10 text-sm text-neutral-400">
+              <LoaderCircle size={18} className="animate-spin text-white" />
               جارٍ البحث في AniList...
             </div>
           )}
 
           {searchError && (
-            <p className="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-xs font-semibold text-red-300">
+            <p className="mt-4 rounded-lg border border-red-400/30 bg-red-950/40 px-4 py-3 text-xs font-semibold text-danger">
               {searchError}
             </p>
           )}
 
           {!searching && !searchError && results === null && query.trim().length < 2 && (
-            <p className="mt-6 text-center text-xs leading-relaxed text-muted">
+            <p className="mt-6 text-center text-xs leading-relaxed text-neutral-400">
               اكتب حرفين على الأقل للبحث في قاعدة بيانات AniList.
               <br />
               النتائج تشمل الأنمي والمانجا وأفلام الأنمي.
@@ -289,35 +317,35 @@ export function AddTitleModal({
           )}
 
           {results !== null && results.length === 0 && !searching && (
-            <p className="mt-6 text-center text-sm text-muted">
+            <p className="mt-6 text-center text-sm text-neutral-400">
               لا توجد نتائج لـ «{query.trim()}». جرّب الاسم الياباني أو الإنجليزي.
             </p>
           )}
 
           {results !== null && results.length > 0 && (
-            <ul className={'mt-4 space-y-2 transition-opacity ' + (searching ? 'opacity-60' : '')}>
+            <ul className={'mt-4 grid gap-1 transition-opacity ' + (searching ? 'opacity-60' : '')}>
               {results.map((result) => (
                 <li key={result.anilistId}>
                   <button
                     type="button"
                     onClick={() => handleResultClick(result)}
                     disabled={openingId !== null}
-                    className="flex w-full items-center gap-4 rounded-2xl border border-border bg-surface p-3 text-right transition-colors hover:border-brand/50 hover:bg-surface-2/70 disabled:cursor-wait disabled:opacity-70"
+                    className="group flex w-full items-center gap-4 rounded-lg p-2.5 text-right transition-colors hover:bg-neutral-800 disabled:cursor-wait disabled:opacity-70"
                   >
                     <Cover
                       url={result.coverUrl}
                       alt={displayTitle(result)}
-                      className="h-20 w-14 shrink-0 rounded-lg object-cover"
+                      className="h-20 w-14 shrink-0 rounded-lg object-cover opacity-90 transition-opacity group-hover:opacity-100"
                       iconSize={18}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-bold">{displayTitle(result)}</p>
+                      <p className="truncate text-sm font-semibold text-white">{displayTitle(result)}</p>
                       {altTitle(result) && (
-                        <p className="truncate text-xs text-muted" dir="auto">
+                        <p className="truncate text-xs text-neutral-400" dir="auto">
                           {altTitle(result)}
                         </p>
                       )}
-                      <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] text-muted">
+                      <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-neutral-400">
                         {result.year && <span>{result.year}</span>}
                         {formatLabel(result.format) && <span>• {formatLabel(result.format)}</span>}
                         {result.totalUnits != null && (
@@ -329,13 +357,13 @@ export function AddTitleModal({
                       </div>
                     </div>
                     {openingId === result.anilistId ? (
-                      <LoaderCircle size={18} className="shrink-0 animate-spin text-brand-2" />
+                      <LoaderCircle size={18} className="shrink-0 animate-spin text-white" />
                     ) : result.inLibrary ? (
-                      <span className="chip shrink-0 border-emerald-400/30 py-1 text-[11px] text-emerald-300">
+                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-success/10 px-3 py-1 text-xs font-medium text-success">
                         <Check size={13} /> في المكتبة
                       </span>
                     ) : (
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand/15 text-brand-2">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-neutral-800 text-neutral-200 transition-colors group-hover:bg-white group-hover:text-black">
                         <Plus size={17} />
                       </span>
                     )}

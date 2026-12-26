@@ -78,7 +78,7 @@ export function ReaderApp() {
 
   if (!state) {
     return (
-      <div dir="rtl" className="flex h-screen items-center justify-center bg-bg text-muted">
+      <div dir="rtl" className="flex h-screen items-center justify-center bg-bg text-neutral-400">
         <LoaderCircle className="animate-spin" />
       </div>
     )
@@ -101,16 +101,16 @@ export function ReaderApp() {
     <div dir="rtl" className="relative flex h-screen flex-col overflow-hidden bg-bg text-ink">
       {/* الشريط العلوي */}
       <header
-        className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border/70 bg-surface px-3"
+        className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-neutral-800/80 bg-neutral-950/90 px-3 backdrop-blur-xl"
         style={{ WebkitAppRegion: 'drag' } as CSSProperties}
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand/15 text-brand-2">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-black">
             <BookOpen size={15} />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-xs font-extrabold leading-tight">{state.titleName}</p>
-            <p data-testid="reader-subtitle" className="truncate text-[10px] font-semibold text-muted">
+            <p className="truncate text-xs font-bold leading-tight text-white">{state.titleName}</p>
+            <p data-testid="reader-subtitle" className="truncate text-[10px] font-medium text-neutral-400">
               {state.number !== null ? `الفصل ${formatNumber(state.number)}` : ''}
               {ready ? ` • صفحة ${state.page + 1} من ${state.pageCount}` : ''}
             </p>
@@ -130,13 +130,13 @@ export function ReaderApp() {
       </header>
 
       {/* منطقة القراءة */}
-      <main className="relative min-h-0 flex-1 overflow-hidden bg-[#050409]">
+      <main className="relative min-h-0 flex-1 overflow-hidden bg-black">
         {(status === 'loading' || status === 'starting') && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-[#050409]">
-            <LoaderCircle size={34} className="animate-spin text-brand-2" />
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-black">
+            <LoaderCircle size={34} className="animate-spin text-white" />
             <div className="text-center">
-              <p className="text-sm font-bold">{state.titleName}</p>
-              <p className="mt-1 text-xs text-muted">
+              <p className="text-sm font-bold text-white">{state.titleName}</p>
+              <p className="mt-1 text-xs text-neutral-400">
                 جارٍ فتح الفصل {state.number !== null ? formatNumber(state.number) : ''}...
               </p>
             </div>
@@ -145,12 +145,12 @@ export function ReaderApp() {
 
         {status === 'error' && (
           <div data-testid="reader-error-panel" className="absolute inset-0 z-20 flex items-center justify-center p-6">
-            <div className="w-full max-w-md rounded-3xl border border-red-400/25 bg-surface p-6 text-center shadow-2xl">
-              <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-500/15 text-red-300">
+            <div className="w-full max-w-md rounded-2xl border border-red-400/25 bg-neutral-900 p-6 text-center shadow-2xl shadow-black/80">
+              <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-950/40 text-danger">
                 <TriangleAlert size={26} />
               </span>
-              <h2 className="mt-4 text-lg font-extrabold">تعذّر فتح الفصل</h2>
-              <p data-testid="reader-error" className="mt-2 text-sm leading-relaxed text-muted">
+              <h2 className="mt-4 text-lg font-bold text-white">تعذّر فتح الفصل</h2>
+              <p data-testid="reader-error" className="mt-2 text-sm leading-relaxed text-neutral-400">
                 {state.error}
               </p>
               <div className="mt-5 flex items-center justify-center gap-2">
@@ -206,9 +206,9 @@ export function ReaderApp() {
 
         {ready && state.atEnd && (
           <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center">
-            <div className="pointer-events-auto flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#12101c]/95 px-4 py-2.5 shadow-2xl backdrop-blur">
-              <span className="flex items-center gap-2 text-xs font-extrabold">
-                <CircleCheck size={15} className="text-emerald-400" />
+            <div className="pointer-events-auto flex flex-wrap items-center gap-3 rounded-2xl border border-neutral-800 bg-neutral-900/95 px-4 py-2.5 shadow-2xl shadow-black/80 backdrop-blur-xl">
+              <span className="flex items-center gap-2 text-xs font-bold text-white">
+                <CircleCheck size={15} className="text-success" />
                 نهاية الفصل {state.number !== null ? formatNumber(state.number) : ''}
               </span>
               {state.nextChapter !== null ? (
@@ -222,7 +222,7 @@ export function ReaderApp() {
                   الفصل التالي: {formatNumber(state.nextChapter)}
                 </button>
               ) : (
-                <span className="text-[11px] text-muted">لا يوجد فصل تالٍ متاح.</span>
+                <span className="text-xs text-neutral-400">لا يوجد فصل تالٍ متاح.</span>
               )}
             </div>
           </div>
@@ -230,7 +230,7 @@ export function ReaderApp() {
       </main>
 
       {/* شريط التحكم السفلي */}
-      <footer className="flex h-12 shrink-0 items-center gap-1 border-t border-border/70 bg-surface px-2.5">
+      <footer className="flex h-12 shrink-0 items-center gap-1 border-t border-neutral-800/80 bg-neutral-950/90 px-2.5 backdrop-blur-xl">
         <button
           type="button"
           data-testid="prev-chapter"
@@ -238,7 +238,7 @@ export function ReaderApp() {
           title="الفصل السابق"
           disabled={state.prevChapter === null}
           onClick={() => send({ type: 'prev-chapter' })}
-          className="grid h-9 w-10 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
+          className="grid h-9 w-10 shrink-0 place-items-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
         >
           <span className="flex items-center">
             <ChevronRight size={17} />
@@ -252,13 +252,13 @@ export function ReaderApp() {
           title="الصفحة السابقة"
           disabled={!ready || state.page <= 0}
           onClick={() => send({ type: 'prev-page' })}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-ink transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-30"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-neutral-200 transition-colors hover:bg-neutral-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
         >
           {direction === 'rtl' ? <ChevronRight size={19} /> : <ChevronLeft size={19} />}
         </button>
         <span
           data-testid="page-indicator"
-          className="min-w-[74px] text-center text-xs font-extrabold tabular-nums text-muted"
+          className="inline-flex h-8 min-w-[74px] items-center justify-center rounded-md bg-black/60 px-2 text-center text-xs font-bold tabular-nums text-neutral-200"
         >
           {ready ? `${state.page + 1} / ${state.pageCount}` : '— / —'}
         </span>
@@ -269,7 +269,7 @@ export function ReaderApp() {
           title="الصفحة التالية"
           disabled={!ready || state.atEnd}
           onClick={() => send({ type: 'next-page' })}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-ink transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-30"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-neutral-200 transition-colors hover:bg-neutral-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
         >
           {direction === 'rtl' ? <ChevronLeft size={19} /> : <ChevronRight size={19} />}
         </button>
@@ -280,7 +280,7 @@ export function ReaderApp() {
           title="الفصل التالي"
           disabled={state.nextChapter === null}
           onClick={() => send({ type: 'next-chapter' })}
-          className="grid h-9 w-10 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
+          className="grid h-9 w-10 shrink-0 place-items-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
         >
           <span className="flex items-center">
             <ChevronLeft size={17} />
@@ -298,10 +298,10 @@ export function ReaderApp() {
           title="تبديل صفحة واحدة / صفحتين (D)"
           onClick={() => send({ type: 'set-double', double: !state.double })}
           className={
-            'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold transition-colors ' +
+            'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ' +
             (state.double
-              ? 'border-brand/40 bg-brand/20 text-brand-2'
-              : 'border-border bg-surface-2/60 text-muted hover:text-ink')
+              ? 'border-white bg-white text-black'
+              : 'border-neutral-800 bg-neutral-900 text-neutral-300 hover:bg-neutral-800 hover:text-white')
           }
         >
           <BookOpen size={14} />
@@ -313,7 +313,7 @@ export function ReaderApp() {
           data-direction={direction}
           title="اتجاه القراءة"
           onClick={() => send({ type: 'set-direction', direction: direction === 'rtl' ? 'ltr' : 'rtl' })}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-2/60 px-3 py-1.5 text-[11px] font-bold text-muted transition-colors hover:text-ink"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-1.5 text-xs font-bold text-neutral-300 transition-colors hover:bg-neutral-800 hover:text-white"
         >
           {direction === 'rtl' ? 'يمين ← يسار' : 'يسار ← يمين'}
         </button>
@@ -324,8 +324,8 @@ export function ReaderApp() {
           title="قائمة الفصول"
           onClick={() => setChaptersOpen((open) => !open)}
           className={
-            'grid h-9 w-9 place-items-center rounded-xl transition-colors hover:bg-surface-2 hover:text-ink ' +
-            (chaptersOpen ? 'bg-surface-2 text-brand-2' : 'text-muted')
+            'grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-neutral-800 hover:text-white ' +
+            (chaptersOpen ? 'bg-white text-black' : 'text-neutral-400')
           }
         >
           <ListVideo size={18} />
@@ -338,18 +338,18 @@ export function ReaderApp() {
         data-open={chaptersOpen ? '1' : '0'}
         aria-hidden={!chaptersOpen}
         className={
-          'absolute bottom-12 start-0 top-12 z-30 flex w-[min(360px,86vw)] flex-col border-e border-border bg-surface shadow-2xl transition-transform duration-200 ' +
+          'absolute bottom-12 start-0 top-12 z-30 flex w-[min(360px,86vw)] flex-col border-e border-neutral-800 bg-neutral-950/95 shadow-2xl shadow-black/80 backdrop-blur-xl transition-transform duration-200 ' +
           (chaptersOpen ? 'translate-x-0' : 'pointer-events-none translate-x-full')
         }
       >
-        <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
-          <h2 className="text-sm font-extrabold">الفصول</h2>
+        <div className="flex items-center justify-between border-b border-neutral-800 px-4 py-3">
+          <h2 className="text-sm font-bold text-white">الفصول</h2>
           <button
             type="button"
             data-testid="drawer-close"
             aria-label="إغلاق القائمة"
             onClick={() => setChaptersOpen(false)}
-            className="grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+            className="icon-btn h-8 w-8"
           >
             <X size={16} />
           </button>
@@ -376,18 +376,18 @@ export function ReaderApp() {
                     setChaptersOpen(false)
                   }}
                   className={
-                    'relative flex h-[58px] flex-col items-center justify-center rounded-xl border transition-colors ' +
+                    'relative flex h-[58px] flex-col items-center justify-center rounded-lg transition-colors ' +
                     (chapter.current
-                      ? 'border-brand-2 bg-brand/30 text-white'
+                      ? 'bg-white text-black'
                       : available
                         ? chapter.finished
-                          ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/20'
-                          : 'border-border bg-surface-2/60 text-ink hover:border-brand/50 hover:bg-brand/15'
-                        : 'cursor-default border-dashed border-border/70 bg-transparent text-muted/40')
+                          ? 'bg-neutral-900 text-white ring-1 ring-inset ring-white/15 hover:bg-neutral-800'
+                          : 'bg-neutral-900 text-white hover:bg-neutral-800'
+                        : 'cursor-default border border-dashed border-neutral-800 bg-transparent text-neutral-600')
                   }
                 >
-                  <span className="text-sm font-extrabold tabular-nums">{formatNumber(chapter.number)}</span>
-                  <span className="mt-0.5 text-[9px] font-semibold text-muted">
+                  <span className="text-sm font-bold tabular-nums">{formatNumber(chapter.number)}</span>
+                  <span className={'mt-0.5 text-[9px] font-semibold ' + (chapter.current ? 'text-neutral-600' : !available ? 'text-neutral-600' : chapter.finished ? 'text-success' : 'text-neutral-400')}>
                     {chapter.finished && !chapter.current
                       ? 'مقروء'
                       : available
@@ -400,7 +400,7 @@ export function ReaderApp() {
                   </span>
                   {fraction > 0 && !chapter.current && (
                     <span className="absolute inset-x-2 bottom-1 h-0.5 overflow-hidden rounded-full bg-white/15">
-                      <span className="block h-full rounded-full bg-brand-2" style={{ width: `${fraction * 100}%` }} />
+                      <span className="block h-full rounded-full bg-white" style={{ width: `${fraction * 100}%` }} />
                     </span>
                   )}
                 </button>
@@ -434,8 +434,8 @@ function WindowButton({
       title={label}
       onClick={onClick}
       className={
-        'grid h-8 w-9 place-items-center rounded-lg text-muted transition-colors ' +
-        (danger ? 'hover:bg-red-500/80 hover:text-white' : 'hover:bg-surface-2 hover:text-ink')
+        'grid h-8 w-9 place-items-center rounded-lg text-neutral-400 transition-colors ' +
+        (danger ? 'hover:bg-red-500/80 hover:text-white' : 'hover:bg-neutral-800 hover:text-white')
       }
     >
       {children}

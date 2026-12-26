@@ -19,7 +19,7 @@ export function Modal({ title, onClose, children, maxWidth = 'max-w-3xl' }: Moda
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -29,17 +29,17 @@ export function Modal({ title, onClose, children, maxWidth = 'max-w-3xl' }: Moda
     >
       <div
         className={
-          'flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-2xl ' +
+          'flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900 shadow-2xl shadow-black/80 ' +
           maxWidth
         }
       >
-        <header className="flex items-center justify-between border-b border-border/70 px-6 py-4">
-          <h2 className="text-lg font-extrabold">{title}</h2>
+        <header className="flex items-center justify-between border-b border-neutral-800 px-6 py-4">
+          <h2 className="text-lg font-bold text-white">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="إغلاق"
-            className="grid h-9 w-9 place-items-center rounded-xl text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+            className="icon-btn h-9 w-9"
           >
             <X size={18} />
           </button>

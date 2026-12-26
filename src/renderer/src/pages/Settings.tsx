@@ -1,4 +1,4 @@
-import { Archive, CircleAlert, CircleCheck, Download, Info, MonitorPlay, RefreshCw, Settings as SettingsIcon, Upload } from 'lucide-react'
+import { CircleAlert, CircleCheck, Download, RefreshCw, Upload } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { AppInfo, MpvStatus } from '../../../shared/types'
 import { errorMessage } from '../lib/format'
@@ -118,36 +118,33 @@ export function SettingsPage({ info }: { info: AppInfo | null }) {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-border bg-surface p-6">
-        <div className="flex items-center gap-2">
-          <MonitorPlay size={17} className="text-brand-2" />
-          <h2 className="font-bold">المشغّل (mpv)</h2>
-        </div>
+      <section className="panel">
+        <SectionTitle title="المشغّل (mpv)" />
 
-        <div className="mt-4 rounded-xl border border-border bg-surface-2/50 p-4 text-sm">
+        <div className="mt-5 rounded-xl border border-neutral-800 bg-neutral-950/60 p-4 text-sm">
           {mpv?.path ? (
             <>
-              <p className="flex items-center gap-2 font-semibold text-emerald-300">
+              <p className="flex items-center gap-2 font-medium text-success">
                 <CircleCheck size={16} /> mpv جاهز
               </p>
-              <p dir="ltr" className="mt-2 break-all text-right text-xs text-muted">
+              <p dir="ltr" className="mt-2 break-all text-right text-xs text-neutral-300">
                 {mpv.path}
               </p>
-              <p className="mt-1 text-[11px] text-muted">
+              <p className="mt-1 text-[11px] text-neutral-500">
                 المصدر: {mpv.source ? (SOURCE_LABELS[mpv.source] ?? mpv.source) : '—'}
               </p>
             </>
           ) : (
             <>
-              <p className="flex items-center gap-2 font-semibold text-amber-300">
+              <p className="flex items-center gap-2 font-medium text-warning">
                 <CircleAlert size={16} /> mpv غير موجود
               </p>
-              <p className="mt-2 text-xs leading-relaxed text-muted">
+              <p className="mt-2 text-xs leading-relaxed text-neutral-400">
                 شغّل الأمر التالي من مجلد المشروع لتنزيله تلقائياً، أو حدّد مسار mpv.exe أدناه:
               </p>
               <code
                 dir="ltr"
-                className="mt-2 inline-block rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-brand-2"
+                className="mt-2 inline-block rounded-md bg-neutral-800 px-3 py-1.5 text-xs text-neutral-200"
               >
                 npm run setup:mpv
               </code>
@@ -155,8 +152,8 @@ export function SettingsPage({ info }: { info: AppInfo | null }) {
           )}
         </div>
 
-        <div className="mt-4">
-          <label className="mb-1.5 block text-xs font-semibold text-muted">
+        <div className="mt-5">
+          <label className="mb-2 block text-xs font-medium text-neutral-300">
             مسار مخصص لـ mpv.exe (اختياري)
           </label>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -189,21 +186,18 @@ export function SettingsPage({ info }: { info: AppInfo | null }) {
               )}
             </div>
           </div>
-          {message && <p className="mt-2 text-xs font-semibold text-emerald-300">{message}</p>}
-          {error && <p className="mt-2 text-xs font-semibold text-red-300">{error}</p>}
+          {message && <p className="mt-2 text-xs font-medium text-success">{message}</p>}
+          {error && <p className="mt-2 text-xs font-medium text-danger">{error}</p>}
         </div>
       </section>
 
-      <section className="rounded-2xl border border-border bg-surface p-6">
-        <div className="flex items-center gap-2">
-          <Archive size={17} className="text-brand-2" />
-          <h2 className="font-bold">المكتبة والنسخ الاحتياطي</h2>
-        </div>
-        <p className="mt-2 text-xs leading-relaxed text-muted">
+      <section className="panel">
+        <SectionTitle title="المكتبة والنسخ الاحتياطي" />
+        <p className="mt-3 text-xs leading-relaxed text-neutral-400">
           تُفحص المكتبة تلقائياً عند كل تشغيل. هنا يمكنك تحديث ميتاداتا الأعمال من AniList، أو حفظ/استعادة نسخة من
           المكتبة (الأعمال، المصادر، التقدم، العلامات، التفضيلات، الإعدادات) — ملفات الوسائط نفسها لا تُنسخ.
         </p>
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-5 flex flex-wrap gap-2">
           <button
             type="button"
             data-testid="refresh-metadata"
@@ -235,27 +229,24 @@ export function SettingsPage({ info }: { info: AppInfo | null }) {
             استيراد نسخة احتياطية
           </button>
         </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">
+        <p className="mt-3 text-[11px] leading-relaxed text-neutral-500">
           الاستيراد يستبدل المكتبة الحالية بالكامل بعد تأكيد، ثم يعيد فحص الملفات.
         </p>
         {libMessage && (
-          <p data-testid="library-message" className="mt-3 break-all text-xs font-semibold text-emerald-300">
+          <p data-testid="library-message" className="mt-3 break-all text-xs font-medium text-success">
             {libMessage}
           </p>
         )}
         {libError && (
-          <p data-testid="library-error" className="mt-3 text-xs font-semibold text-red-300">
+          <p data-testid="library-error" className="mt-3 text-xs font-medium text-danger">
             {libError}
           </p>
         )}
       </section>
 
-      <section className="rounded-2xl border border-border bg-surface p-6">
-        <div className="flex items-center gap-2">
-          <Info size={17} className="text-brand-2" />
-          <h2 className="font-bold">معلومات النظام</h2>
-        </div>
-        <dl className="mt-5 divide-y divide-border/70 text-sm">
+      <section className="panel">
+        <SectionTitle title="معلومات النظام" />
+        <dl className="mt-4 divide-y divide-neutral-800 text-sm">
           <Row label="اسم التطبيق" value={info?.name} />
           <Row label="الإصدار" value={info?.version} />
           <Row label="Electron" value={info?.electron} ltr />
@@ -265,20 +256,26 @@ export function SettingsPage({ info }: { info: AppInfo | null }) {
         </dl>
       </section>
 
-      <section className="rounded-2xl border border-border bg-surface p-6">
-        <div className="flex items-center gap-2">
-          <SettingsIcon size={17} className="text-brand-2" />
-          <h2 className="font-bold">إعدادات قادمة</h2>
-        </div>
-        <ul className="mt-4 space-y-2.5 text-sm text-muted">
+      <section className="panel">
+        <SectionTitle title="إعدادات قادمة" />
+        <ul className="mt-4 space-y-3 text-sm text-neutral-400">
           {UPCOMING.map((item) => (
-            <li key={item} className="flex items-center gap-2.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-brand-2/70" />
+            <li key={item} className="flex items-center gap-3">
+              <span className="h-4 w-1 shrink-0 rounded-full bg-neutral-600" />
               {item}
             </li>
           ))}
         </ul>
       </section>
+    </div>
+  )
+}
+
+function SectionTitle({ title }: { title: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="h-5 w-1 shrink-0 rounded-full bg-white" />
+      <h2 className="text-lg font-bold text-white">{title}</h2>
     </div>
   )
 }
@@ -296,10 +293,10 @@ function Row({
 }) {
   return (
     <div className="flex items-start justify-between gap-6 py-3">
-      <dt className="shrink-0 text-muted">{label}</dt>
+      <dt className="shrink-0 text-neutral-400">{label}</dt>
       <dd
         dir={ltr ? 'ltr' : undefined}
-        className={'font-semibold text-ink ' + (wrap ? 'break-all text-right' : '')}
+        className={'font-medium text-white ' + (wrap ? 'break-all text-right' : '')}
       >
         {value ?? '—'}
       </dd>

@@ -16,20 +16,20 @@ const NAV_ITEMS: { id: PageId; label: string; icon: LucideIcon }[] = [
 
 export function Sidebar({ page, onNavigate, info }: SidebarProps) {
   return (
-    <aside className="flex w-[264px] shrink-0 flex-col border-l border-border/80 bg-surface/90">
+    <aside className="flex w-[264px] shrink-0 flex-col border-l border-neutral-800/80 bg-neutral-950">
       <div className="flex items-center gap-3 px-6 pb-6 pt-7">
-        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-brand to-fuchsia-500 shadow-[0_8px_24px_-6px_rgba(139,92,246,0.7)]">
-          <Play size={20} className="fill-white text-white" />
+        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white text-black">
+          <Play size={18} className="fill-black text-black" />
         </div>
-        <div>
-          <p className="text-lg font-extrabold leading-none tracking-tight">
-            Ani<span className="text-brand-2">Player</span>
-          </p>
-          <p className="mt-1.5 text-[11px] text-muted">مكتبتك المحلية للأنمي والمانجا</p>
+        <div className="min-w-0">
+          <p className="truncate text-xl font-bold leading-none text-white">AniPlayer</p>
+          <p className="mt-1.5 truncate text-[11px] text-neutral-400">مكتبتك للأنمي والمانجا</p>
         </div>
       </div>
 
-      <nav className="flex-1 space-y-1.5 px-4">
+      <div className="mx-6 mb-4 h-px bg-neutral-800/80" />
+
+      <nav className="flex-1 space-y-1 px-4">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = page === id
           return (
@@ -39,13 +39,17 @@ export function Sidebar({ page, onNavigate, info }: SidebarProps) {
               onClick={() => onNavigate(id)}
               aria-current={active ? 'page' : undefined}
               className={
-                'flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-colors ' +
+                'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ' +
                 (active
-                  ? 'border border-brand/30 bg-linear-to-l from-brand/25 to-brand/5 text-white shadow-[0_0_28px_-12px_rgba(139,92,246,0.9)]'
-                  : 'border border-transparent text-muted hover:bg-surface-2 hover:text-ink')
+                  ? 'bg-neutral-800/80 font-bold text-white'
+                  : 'font-medium text-neutral-400 hover:bg-neutral-800/50 hover:text-white')
               }
             >
-              <Icon size={18} className={active ? 'text-brand-2' : ''} />
+              <span
+                aria-hidden
+                className={'h-4 w-1 shrink-0 rounded-full ' + (active ? 'bg-white' : 'bg-transparent')}
+              />
+              <Icon size={18} className={active ? 'text-white' : 'text-neutral-400'} />
               {label}
             </button>
           )
@@ -53,21 +57,21 @@ export function Sidebar({ page, onNavigate, info }: SidebarProps) {
       </nav>
 
       <div className="p-4">
-        <div className="rounded-2xl border border-border bg-surface-2/70 p-4">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <Database size={16} className="text-brand-2" />
+        <div className="rounded-xl bg-neutral-900 p-4">
+          <div className="flex items-center gap-2 text-sm font-medium text-white">
+            <Database size={15} className="text-neutral-400" />
             قاعدة البيانات
           </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-muted">
+          <div className="mt-2 flex items-center gap-2 text-xs text-neutral-400">
             <span
               className={
-                'h-2 w-2 rounded-full ' + (info ? 'bg-emerald-400' : 'animate-pulse bg-amber-400')
+                'h-1.5 w-1.5 rounded-full ' + (info ? 'bg-success' : 'animate-pulse bg-warning')
               }
             />
             {info ? 'جاهزة ومتصلة' : 'جارٍ التهيئة...'}
           </div>
         </div>
-        <p className="mt-3 text-center text-[11px] text-muted/70">الإصدار {info?.version ?? '—'}</p>
+        <p className="mt-3 text-center text-[11px] text-neutral-500">الإصدار {info?.version ?? '—'}</p>
       </div>
     </aside>
   )

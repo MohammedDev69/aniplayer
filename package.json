@@ -1,7 +1,7 @@
 {
   "name": "aniplayer",
   "productName": "AniPlayer",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Local-first anime & manga library and player",
   "author": "Tronex",
   "private": true,
