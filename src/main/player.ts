@@ -36,6 +36,9 @@ const OBSERVED_PROPERTIES: [number, string][] = [
   [5, 'eof-reached'],
   [6, 'volume'],
   [7, 'mute'],
+  [8, 'speed'],
+  [9, 'audio-delay'],
+  [10, 'sub-delay'],
 ]
 
 const RESUME_MIN_SECONDS = 5
@@ -55,7 +58,15 @@ interface ActiveSession {
   fileName: string
 }
 
-function initialPlayerState(autoNext: boolean, autoSkipIntro: boolean): PlayerState {
+function clampSpeed(value: number): number {
+  return Math.max(0.25, Math.min(4, Math.round(value * 100) / 100))
+}
+
+function roundDelay(value: number): number {
+  return Math.max(-30, Math.min(30, Math.round(value * 1000) / 1000))
+}
+
+function initialPlayerState(autoNext: boolean, autoSkipIntro: boolean, speed = 1): PlayerState {
   return {
     seq: 0,
     active: false,
@@ -70,6 +81,9 @@ function initialPlayerState(autoNext: boolean, autoSkipIntro: boolean): PlayerSt
     paused: false,
     volume: 100,
     muted: false,
+    speed: clampSpeed(speed),
+    audioDelay: 0,
+    subDelay: 0,
     audioTracks: [],
     subTracks: [],
     episodes: [],
@@ -185,6 +199,7 @@ export class PlayerManager {
   private state: PlayerState
   private autoNext: boolean
   private autoSkipIntro: boolean
+  private speed: number
   private introSkipped = false
   private prefs: TitlePrefs = { audioKey: null, subKey: null }
   private seq = 0
@@ -195,6 +210,7 @@ export class PlayerManager {
   private currentFinished = false
   private lastSaveAt = 0
   private lastEmitAt = 0
+  private lastNotifyAt = 0
   private fullscreenRequested = false
 
   constructor(
@@ -203,7 +219,9 @@ export class PlayerManager {
   ) {
     this.autoNext = getSetting(this.getDb(), 'player.autoNext') !== '0'
     this.autoSkipIntro = getSetting(this.getDb(), 'player.autoSkipIntro') === '1'
-    this.state = initialPlayerState(this.autoNext, this.autoSkipIntro)
+    const rawSpeed = Number.parseFloat(getSetting(this.getDb(), 'player.speed') ?? '1')
+    this.speed = Number.isFinite(rawSpeed) ? clampSpeed(rawSpeed) : 1
+    this.state = initialPlayerState(this.autoNext, this.autoSkipIntro, this.speed)
   }
 
   getState(): PlayerState {
@@ -257,7 +275,7 @@ export class PlayerManager {
       const episodes = buildEpisodeRefs(detail)
       const neighbours = neighbourNumbers(episodes, number)
       this.state = {
-        ...initialPlayerState(this.autoNext, this.autoSkipIntro),
+        ...initialPlayerState(this.autoNext, this.autoSkipIntro, this.speed),
         seq: ++this.seq,
         active: true,
         status: 'loading',
@@ -303,6 +321,9 @@ export class PlayerManager {
         })
         return
       }
+      // جلسة جديدة تبدأ بتأخير صفر للصوت والترجمة (قد يكون mpv ما زال يعمل من جلسة سابقة)
+      void this.mpv?.setProperty('audio-delay', 0).catch(() => undefined)
+      void this.mpv?.setProperty('sub-delay', 0).catch(() => undefined)
       await this.loadEpisode(detail, number, files[0])
     } finally {
       this.busy = false
@@ -386,6 +407,7 @@ export class PlayerManager {
       '--alang=jpn,ja',
       '--audio-client-name=AniPlayer',
       `--volume=${volume}`,
+      `--speed=${this.speed}`,
     ]
     const mpv = new MpvClient(resolved.path, args, pipePath, {
       onProperty: (event) => this.handleProperty(event.name, event.data),
@@ -462,6 +484,8 @@ export class PlayerManager {
       errorCode: null,
       resumedFrom: resumeFrom,
       marks: detail.marks,
+      audioDelay: 0,
+      subDelay: 0,
     })
 
     const args: (string | number)[] = ['loadfile', file.path, 'replace', -1]
@@ -554,6 +578,32 @@ export class PlayerManager {
       }
       case 'mute': {
         this.emit({ muted: Boolean(data) })
+        return
+      }
+      case 'speed': {
+        if (typeof data !== 'number' || !Number.isFinite(data)) return
+        const speed = clampSpeed(data)
+        if (speed !== this.state.speed) {
+          this.speed = speed
+          this.emit({ speed })
+          try {
+            setSetting(this.getDb(), 'player.speed', String(speed))
+          } catch {
+            // تجاهل فشل حفظ الإعداد
+          }
+        }
+        return
+      }
+      case 'audio-delay': {
+        if (typeof data !== 'number' || !Number.isFinite(data)) return
+        const audioDelay = roundDelay(data)
+        if (audioDelay !== this.state.audioDelay) this.emit({ audioDelay })
+        return
+      }
+      case 'sub-delay': {
+        if (typeof data !== 'number' || !Number.isFinite(data)) return
+        const subDelay = roundDelay(data)
+        if (subDelay !== this.state.subDelay) this.emit({ subDelay })
         return
       }
     }
@@ -694,7 +744,8 @@ export class PlayerManager {
     if (Date.now() - this.lastSaveAt < AUTOSAVE_INTERVAL_MS) return
     const wasFinished = this.currentFinished
     this.saveNow()
-    if (!wasFinished && this.currentFinished) {
+    const changed = !wasFinished && this.currentFinished
+    if (changed) {
       const episodes = this.state.episodes.map((ep) =>
         ep.number === session.number ? { ...ep, finished: true, positionSec: 0 } : ep,
       )
@@ -706,7 +757,11 @@ export class PlayerManager {
         paused: this.state.paused,
       })
     }
-    this.notifyDataChanged()
+    // كل 5 ثوانٍ تكفي لحفظ التقدم في القاعدة، لكن إبلاغ الواجهة بكل حفظ يسبب إعادة تحميل كاملة متكررة
+    if (changed || Date.now() - this.lastNotifyAt >= 30_000) {
+      this.lastNotifyAt = Date.now()
+      this.notifyDataChanged()
+    }
   }
 
   // ===== أوامر الواجهة =====
@@ -835,6 +890,30 @@ export class PlayerManager {
         void mpv.setProperty('sid', cmd.id === null ? 'no' : cmd.id).catch(() => undefined)
         return
       }
+      case 'set-speed': {
+        const speed = clampSpeed(cmd.speed)
+        this.speed = speed
+        this.emit({ speed })
+        try {
+          setSetting(this.getDb(), 'player.speed', String(speed))
+        } catch {
+          // تجاهل فشل حفظ الإعداد
+        }
+        void mpv.setProperty('speed', speed).catch(() => undefined)
+        return
+      }
+      case 'set-audio-delay': {
+        const audioDelay = roundDelay(cmd.delay)
+        this.emit({ audioDelay })
+        void mpv.setProperty('audio-delay', audioDelay).catch(() => undefined)
+        return
+      }
+      case 'set-sub-delay': {
+        const subDelay = roundDelay(cmd.delay)
+        this.emit({ subDelay })
+        void mpv.setProperty('sub-delay', subDelay).catch(() => undefined)
+        return
+      }
     }
   }
 
@@ -877,7 +956,7 @@ export class PlayerManager {
     this.session = null
     this.win = null
     this.killMpv()
-    this.state = { ...initialPlayerState(this.autoNext, this.autoSkipIntro), seq: ++this.seq }
+    this.state = { ...initialPlayerState(this.autoNext, this.autoSkipIntro, this.speed), seq: ++this.seq }
     this.notifyDataChanged()
   }
 

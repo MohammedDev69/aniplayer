@@ -213,8 +213,7 @@ Function AskCloseTargetApp
   Sleep 900
   Call CheckTargetRunning
   ${If} $R0 == "1"
-    nsExec::Exec 'taskkill /IM ${APP_EXE} /F /T'
-    Pop $0
+    Call KillTargetApp
     Sleep 700
     Call CheckTargetRunning
     ${If} $R0 == "1"
@@ -474,8 +473,7 @@ Function un.AskCloseTargetApp
   Sleep 900
   Call un.CheckTargetRunning
   ${If} $R0 == "1"
-    nsExec::Exec 'taskkill /IM ${APP_EXE} /F /T'
-    Pop $0
+    Call un.KillTargetApp
     Sleep 700
     Call un.CheckTargetRunning
     ${If} $R0 == "1"

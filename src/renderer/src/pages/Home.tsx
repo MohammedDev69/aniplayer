@@ -11,7 +11,8 @@ import {
   Sparkles,
   type LucideIcon,
 } from 'lucide-react'
-import type { AppInfo, ContinueItem, LibraryStats } from '../../../shared/types'
+import { useEffect, useState } from 'react'
+import type { AppInfo, ContinueItem, LibraryStats, MpvStatus } from '../../../shared/types'
 import { Cover } from '../components/Cover'
 import { displayTitle, formatNumber, formatTime, unitLabel } from '../lib/format'
 
@@ -30,8 +31,8 @@ type StatKey = 'titles' | 'files' | 'inProgress' | 'completed'
 const STAT_CARDS: { key: StatKey; label: string; icon: LucideIcon; tint: string }[] = [
   { key: 'titles', label: 'أعمال في المكتبة', icon: Library, tint: 'bg-brand/15 text-brand-2' },
   { key: 'files', label: 'ملفات مفهرسة', icon: ListVideo, tint: 'bg-sky-400/10 text-sky-300' },
-  { key: 'inProgress', label: 'حلقات قيد المشاهدة', icon: Clock, tint: 'bg-amber-400/10 text-amber-300' },
-  { key: 'completed', label: 'حلقات مكتملة', icon: CircleCheck, tint: 'bg-emerald-400/10 text-emerald-300' },
+  { key: 'inProgress', label: 'قيد المتابعة', icon: Clock, tint: 'bg-amber-400/10 text-amber-300' },
+  { key: 'completed', label: 'مكتملة', icon: CircleCheck, tint: 'bg-emerald-400/10 text-emerald-300' },
 ]
 
 const STEPS: { title: string; text: string; icon: LucideIcon }[] = [
@@ -61,6 +62,20 @@ export function HomePage({
   onBrowse,
   onContinue,
 }: HomePageProps) {
+  const [mpv, setMpv] = useState<MpvStatus | null>(null)
+  useEffect(() => {
+    let active = true
+    void window.api
+      .getMpvStatus()
+      .then((status) => {
+        if (active) setMpv(status)
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
+
   return (
     <div>
       <section className="relative overflow-hidden rounded-3xl border border-border bg-surface p-8">
@@ -192,6 +207,12 @@ export function HomePage({
           <h3 className="font-bold">جاهزية النظام</h3>
         </div>
         <ul className="mt-4 space-y-3 text-sm">
+          <CheckRow
+            ok={Boolean(mpv?.path)}
+            title="مشغّل الفيديو (mpv)"
+            detail={mpv?.path ?? 'غير موجود — شغّل npm run setup:mpv أو حدّد مساره من الإعدادات'}
+            ltr={Boolean(mpv?.path)}
+          />
           <CheckRow
             ok={Boolean(info)}
             title="قاعدة البيانات المحلية (SQLite)"

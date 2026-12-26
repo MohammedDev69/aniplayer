@@ -1,4 +1,10 @@
-import { BookOpen, CircleAlert, CircleCheck, Clapperboard, Layers, Plus, RefreshCw } from 'lucide-react'
+import { BookOpen, CircleAlert, CircleCheck, Clapperboard, Layers, Plus, RefreshCw, Search } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import {
+  filterAndSortTitles,
+  type LibraryFilter,
+  type LibrarySort,
+} from '../../../shared/libraryFilter'
 import type { MediaKind, TitleSummary } from '../../../shared/types'
 import { Cover } from '../components/Cover'
 import { displayTitle, formatLabel, statusLabel, unitLabel, unitPlural } from '../lib/format'
@@ -22,14 +28,24 @@ export function LibraryPage({
   onAdd,
   onRescanAll,
 }: LibraryPageProps) {
-  const list = items.filter((item) => item.kind === kind)
+  const list = useMemo(() => items.filter((item) => item.kind === kind), [items, kind])
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<LibraryFilter>('all')
+  const [sort, setSort] = useState<LibrarySort>('added')
+  const visible = useMemo(
+    () => filterAndSortTitles(items, kind, query, filter, sort),
+    [items, kind, query, filter, sort],
+  )
+  const kindLabel = kind === 'anime' ? 'الأنمي' : 'المانجا'
 
   return (
     <div>
       <div className="mb-5 flex min-h-9 items-center justify-between gap-4">
         <p className="text-sm text-muted">
           {list.length > 0
-            ? `${list.length} عمل في مكتبة ${kind === 'anime' ? 'الأنمي' : 'المانجا'}`
+            ? visible.length === list.length
+              ? `${list.length} عمل في مكتبة ${kindLabel}`
+              : `${visible.length} من ${list.length} عمل في مكتبة ${kindLabel}`
             : ''}
         </p>
         {list.length > 0 && (
@@ -45,6 +61,48 @@ export function LibraryPage({
         )}
       </div>
 
+      {list.length > 0 && (
+        <div className="mb-5 flex flex-wrap items-center gap-2" data-testid="library-controls">
+          <div className="relative min-w-[200px] flex-1">
+            <Search size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="ابحث بالاسم..."
+              aria-label="بحث في المكتبة"
+              data-testid="library-search"
+              className="field pe-9 py-2 text-xs"
+            />
+          </div>
+          <select
+            value={filter}
+            onChange={(event) => setFilter(event.target.value as LibraryFilter)}
+            aria-label="تصفية المكتبة"
+            data-testid="library-filter"
+            className="field w-auto py-2 text-xs"
+          >
+            <option value="all">الكل</option>
+            <option value="missing">ناقص</option>
+            <option value="upcoming">قيد العرض</option>
+            <option value="complete">مكتمل</option>
+            <option value="unlinked">بدون مجلد</option>
+          </select>
+          <select
+            value={sort}
+            onChange={(event) => setSort(event.target.value as LibrarySort)}
+            aria-label="ترتيب المكتبة"
+            data-testid="library-sort"
+            className="field w-auto py-2 text-xs"
+          >
+            <option value="added">الأحدث إضافة</option>
+            <option value="title">الاسم (أ–ي)</option>
+            <option value="score">التقييم</option>
+            <option value="year">السنة</option>
+            <option value="progress">نسبة التوفر</option>
+          </select>
+        </div>
+      )}
+
       {loading && list.length === 0 ? (
         <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {Array.from({ length: 5 }).map((_, index) => (
@@ -53,9 +111,26 @@ export function LibraryPage({
         </div>
       ) : list.length === 0 ? (
         <EmptyLibrary kind={kind} onAdd={onAdd} />
+      ) : visible.length === 0 ? (
+        <div
+          data-testid="library-no-results"
+          className="rounded-2xl border border-dashed border-border bg-surface/50 p-8 text-center text-sm text-muted"
+        >
+          لا توجد نتائج مطابقة.
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('')
+              setFilter('all')
+            }}
+            className="btn btn-secondary mx-auto mt-4 px-3.5 py-2 text-xs"
+          >
+            مسح البحث والتصفية
+          </button>
+        </div>
       ) : (
         <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {list.map((item) => (
+          {visible.map((item) => (
             <TitleCard key={item.id} item={item} onOpen={() => onOpen(item.id)} />
           ))}
         </div>

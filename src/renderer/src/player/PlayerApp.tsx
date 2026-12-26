@@ -5,6 +5,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Gauge,
   ListVideo,
   LoaderCircle,
   Maximize2,
@@ -22,6 +23,9 @@ import {
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { PlayerCommand, PlayerState, PlayerTrack, PlayerWindowAction } from '../../../shared/types'
 import { formatNumber, formatTime, unitLabel } from '../lib/format'
+
+const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+const DELAY_STEP = 0.1
 
 function send(command: PlayerCommand): void {
   window.api.sendPlayerCommand(command)
@@ -43,7 +47,7 @@ export function PlayerApp() {
   const [state, setState] = useState<PlayerState | null>(null)
   const [controlsVisible, setControlsVisible] = useState(true)
   const [episodesOpen, setEpisodesOpen] = useState(false)
-  const [menu, setMenu] = useState<'audio' | 'subs' | 'marks' | null>(null)
+  const [menu, setMenu] = useState<'audio' | 'subs' | 'marks' | 'speed' | null>(null)
   const [marksError, setMarksError] = useState<string | null>(null)
   const [seeking, setSeeking] = useState<number | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -536,6 +540,55 @@ export function PlayerApp() {
           </MenuPanel>
         )}
 
+        {menu === 'speed' && (
+          <MenuPanel
+            title="السرعة والتأخير"
+            note="السرعة تُحفظ لكل الحلقات؛ تأخيرا الصوت والترجمة يُعاد ضبطهما عند بدء حلقة جديدة."
+            onClose={() => setMenu(null)}
+          >
+            <div className="px-1.5 pb-2">
+              <p className="px-1.5 pb-1.5 text-[11px] font-bold text-white/60">سرعة التشغيل</p>
+              <div className="flex flex-wrap gap-1.5" data-testid="speed-options">
+                {SPEED_OPTIONS.map((value) => {
+                  const active = Math.abs(stateNow.speed - value) < 0.01
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      data-testid={`speed-${value}`}
+                      data-on={active ? '1' : '0'}
+                      aria-pressed={active}
+                      onClick={() => send({ type: 'set-speed', speed: value })}
+                      className={
+                        'rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold transition-colors ' +
+                        (active
+                          ? 'border-brand-2 bg-brand/30 text-white'
+                          : 'border-white/10 bg-white/5 text-white/70 hover:bg-white/10')
+                      }
+                    >
+                      {value === 1 ? 'عادي 1x' : `${value}x`}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="mt-3 space-y-1.5">
+                <DelayRow
+                  label="تأخير الترجمة"
+                  value={stateNow.subDelay}
+                  testId="sub-delay"
+                  onChange={(delay) => send({ type: 'set-sub-delay', delay })}
+                />
+                <DelayRow
+                  label="تأخير الصوت"
+                  value={stateNow.audioDelay}
+                  testId="audio-delay"
+                  onChange={(delay) => send({ type: 'set-audio-delay', delay })}
+                />
+              </div>
+            </div>
+          </MenuPanel>
+        )}
+
         {menu === 'audio' && (
           <MenuPanel
             title="مسار الصوت"
@@ -718,6 +771,25 @@ export function PlayerApp() {
 
           <button
             type="button"
+            data-testid="speed-button"
+            aria-label="السرعة والتأخير"
+            title={`السرعة والتأخير (${stateNow.speed}x)`}
+            onClick={() => {
+              setMarksError(null)
+              setMenu(menu === 'speed' ? null : 'speed')
+            }}
+            className={
+              'relative grid h-9 w-9 place-items-center rounded-xl transition-colors hover:bg-white/10 hover:text-white ' +
+              (menu === 'speed' ? 'bg-white/15 text-brand-2' : 'text-white/80')
+            }
+          >
+            <Gauge size={17} />
+            {Math.abs(stateNow.speed - 1) > 0.01 && (
+              <span className="absolute end-0.5 top-1 h-1.5 w-1.5 rounded-full bg-brand-2" />
+            )}
+          </button>
+          <button
+            type="button"
             data-testid="marks-button"
             aria-label="علامات المقدمة"
             title="علامات المقدمة"
@@ -870,6 +942,55 @@ function MenuPanel({
         )}
       </div>
     </>
+  )
+}
+
+function DelayRow({
+  label,
+  value,
+  testId,
+  onChange,
+}: {
+  label: string
+  value: number
+  testId: string
+  onChange: (delay: number) => void
+}) {
+  const step = (delta: number): void => onChange(Math.round((value + delta) * 1000) / 1000)
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5">
+      <span className="text-[11px] font-bold text-white/70">{label}</span>
+      <div className="flex items-center gap-1" dir="ltr">
+        <button
+          type="button"
+          data-testid={`${testId}-minus`}
+          aria-label={`إنقاص ${label}`}
+          onClick={() => step(-DELAY_STEP)}
+          className="grid h-7 w-7 place-items-center rounded-lg bg-white/5 text-white/80 hover:bg-white/15"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          data-testid={`${testId}-value`}
+          title="إعادة الضبط إلى 0"
+          onClick={() => onChange(0)}
+          className="min-w-[58px] rounded-lg px-1 py-1 text-center text-[11px] font-extrabold tabular-nums text-white/90 hover:bg-white/10"
+        >
+          {value > 0 ? '+' : ''}
+          {value.toFixed(1)} ث
+        </button>
+        <button
+          type="button"
+          data-testid={`${testId}-plus`}
+          aria-label={`زيادة ${label}`}
+          onClick={() => step(DELAY_STEP)}
+          className="grid h-7 w-7 place-items-center rounded-lg bg-white/5 text-white/80 hover:bg-white/15"
+        >
+          +
+        </button>
+      </div>
+    </div>
   )
 }
 

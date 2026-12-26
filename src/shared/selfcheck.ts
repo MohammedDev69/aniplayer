@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { computeAvailability } from './availability.ts'
+import { filterAndSortTitles } from './libraryFilter.ts'
 import { autoDetectPattern, compilePattern, parseEpisodeFromStem, stripExtension } from './pattern.ts'
+import type { TitleSummary } from './types.ts'
 
 let passed = 0
 function check(name: string, fn: () => void): void {
@@ -316,6 +318,72 @@ check('قراءة رقم الفصل من مجلدات الصور وأنماط ا
   assert.deepEqual(parseEpisodeFromStem('c012', compilePattern('c{n}')), { number: 12, numberTo: 12 })
   assert.equal(parseEpisodeFromStem('Demo Manga Chapter 02', compilePattern('Ch {n}')), null) // Ch داخل Chapter لا يطابق
   assert.deepEqual(parseEpisodeFromStem('Demo Manga Chapter 02', compilePattern('Chapter {n}')), { number: 2, numberTo: 2 })
+})
+
+// ===== تصفية وفرز المكتبة =====
+
+function sampleTitle(overrides: Partial<TitleSummary>): TitleSummary {
+  return {
+    id: 1,
+    anilistId: 1,
+    kind: 'anime',
+    titleRomaji: null,
+    titleEnglish: null,
+    titleNative: null,
+    coverUrl: null,
+    format: 'TV',
+    status: 'FINISHED',
+    year: 2020,
+    totalUnits: 12,
+    score: 80,
+    sourceCount: 1,
+    fileCount: 12,
+    available: 12,
+    missing: 0,
+    upcoming: 0,
+    extras: 0,
+    seriesCount: 1,
+    ...overrides,
+  }
+}
+
+check('تصفية المكتبة: النوع والبحث بالعناوين الثلاثة', () => {
+  const items = [
+    sampleTitle({ id: 1, kind: 'anime', titleEnglish: 'Jujutsu Kaisen', titleRomaji: 'Jujutsu Kaisen', titleNative: '呪術廻戦' }),
+    sampleTitle({ id: 2, kind: 'manga', titleEnglish: 'Berserk', titleNative: 'ベルセルク' }),
+    sampleTitle({ id: 3, kind: 'anime', titleRomaji: 'Kimetsu no Yaiba', titleNative: '鬼滅の刃' }),
+  ]
+  assert.deepEqual(filterAndSortTitles(items, 'anime', '', 'all', 'added').map((i) => i.id), [1, 3])
+  assert.deepEqual(filterAndSortTitles(items, 'anime', 'kaisen', 'all', 'added').map((i) => i.id), [1])
+  assert.deepEqual(filterAndSortTitles(items, 'anime', '鬼滅', 'all', 'added').map((i) => i.id), [3])
+  assert.deepEqual(filterAndSortTitles(items, 'manga', 'ベルセルク', 'all', 'added').map((i) => i.id), [2])
+})
+
+check('تصفية المكتبة: ناقص / قريباً / مكتمل / بدون مجلد', () => {
+  const items = [
+    sampleTitle({ id: 1, missing: 2 }),
+    sampleTitle({ id: 2, upcoming: 3 }),
+    sampleTitle({ id: 3, available: 12, missing: 0, upcoming: 0 }),
+    sampleTitle({ id: 4, sourceCount: 0, available: 0, missing: 0, upcoming: 0 }),
+  ]
+  assert.deepEqual(filterAndSortTitles(items, 'anime', '', 'missing', 'added').map((i) => i.id), [1])
+  assert.deepEqual(filterAndSortTitles(items, 'anime', '', 'upcoming', 'added').map((i) => i.id), [2])
+  assert.deepEqual(filterAndSortTitles(items, 'anime', '', 'complete', 'added').map((i) => i.id), [3])
+  assert.deepEqual(filterAndSortTitles(items, 'anime', '', 'unlinked', 'added').map((i) => i.id), [4])
+})
+
+check('فرز المكتبة: الاسم / التقييم / السنة / نسبة التقدم', () => {
+  const items = [
+    sampleTitle({ id: 1, titleEnglish: 'Zeta', score: 70, year: 2019, available: 3, missing: 9 }),
+    sampleTitle({ id: 2, titleEnglish: 'Alpha', score: null, year: 2024, available: 12 }),
+    sampleTitle({ id: 3, titleEnglish: 'Beta', score: 90, year: 2021, available: 6, missing: 6 }),
+  ]
+  assert.deepEqual(filterAndSortTitles(items, 'anime', '', 'all', 'title').map((i) => i.id), [2, 3, 1])
+  assert.deepEqual(filterAndSortTitles(items, 'anime', '', 'all', 'score').map((i) => i.id), [3, 1, 2])
+  assert.deepEqual(filterAndSortTitles(items, 'anime', '', 'all', 'year').map((i) => i.id), [2, 3, 1])
+  assert.deepEqual(filterAndSortTitles(items, 'anime', '', 'all', 'progress').map((i) => i.id), [2, 3, 1])
+  // لا يعدّل المصفوفة الأصلية
+  assert.deepEqual(items.map((i) => i.id), [1, 2, 3])
 })
 
 console.log(`✓ self-check: ${passed} حالة ناجحة`)

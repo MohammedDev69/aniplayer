@@ -249,12 +249,12 @@ export function ReaderApp() {
           type="button"
           data-testid="reader-prev"
           aria-label="الصفحة السابقة"
-          title={nextOnLeft ? 'الصفحة السابقة' : 'الصفحة السابقة'}
+          title="الصفحة السابقة"
           disabled={!ready || state.page <= 0}
           onClick={() => send({ type: 'prev-page' })}
           className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-ink transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-30"
         >
-          <ChevronRight size={19} />
+          {direction === 'rtl' ? <ChevronRight size={19} /> : <ChevronLeft size={19} />}
         </button>
         <span
           data-testid="page-indicator"
@@ -271,7 +271,7 @@ export function ReaderApp() {
           onClick={() => send({ type: 'next-page' })}
           className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-ink transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-30"
         >
-          <ChevronLeft size={19} />
+          {direction === 'rtl' ? <ChevronLeft size={19} /> : <ChevronRight size={19} />}
         </button>
         <button
           type="button"

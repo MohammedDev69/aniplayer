@@ -1,6 +1,6 @@
 import { BrowserWindow, app, dialog, ipcMain } from 'electron'
-import { readFileSync, writeFileSync } from 'node:fs'
-import { isAbsolute, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { isAbsolute, join, resolve } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { compilePattern } from '../shared/pattern'
 import type {
@@ -125,6 +125,12 @@ function asPlayerCommand(raw: unknown): PlayerCommand {
       }
       return { type: 'set-marks', introStart, introEnd }
     }
+    case 'set-speed':
+      return { type: 'set-speed', speed: asNumber(v.speed, 'سرعة التشغيل', 0.25, 4) }
+    case 'set-audio-delay':
+      return { type: 'set-audio-delay', delay: asNumber(v.delay, 'تأخير الصوت', -30, 30) }
+    case 'set-sub-delay':
+      return { type: 'set-sub-delay', delay: asNumber(v.delay, 'تأخير الترجمة', -30, 30) }
     default:
       fail('أمر مشغل غير معروف.')
   }
@@ -238,6 +244,14 @@ export function registerIpc(
   ipcMain.handle('settings:set', (_event, key: unknown, value: unknown) => {
     if (typeof key !== 'string' || !SETTING_KEY.test(key)) fail('مفتاح إعداد غير صالح')
     if (typeof value !== 'string' || value.length > 10_000) fail('قيمة إعداد غير صالحة')
+    if (key === 'mpv.path') {
+      const target = value.trim()
+      if (target && (!isAbsolute(target) || !existsSync(target))) {
+        fail('مسار mpv غير موجود. تحقق من المسار أو اتركه فارغاً للمسار التلقائي.')
+      }
+      setSetting(getDb(), key, target)
+      return
+    }
     setSetting(getDb(), key, value)
   })
 
@@ -298,7 +312,9 @@ export function registerIpc(
 
   ipcMain.handle('library:add-source', (_event, rawTitleId: unknown, rawSource: unknown) => {
     const titleId = asInt(rawTitleId, 'معرّف العمل', 1, MAX_ID)
-    return { sourceId: addSource(getDb(), titleId, asSourceInput(rawSource)) }
+    const sourceId = addSource(getDb(), titleId, asSourceInput(rawSource))
+    broadcastDataChanged()
+    return { sourceId }
   })
 
   ipcMain.handle('library:update-source', (_event, rawSourceId: unknown, rawPatch: unknown) => {
@@ -311,20 +327,24 @@ export function registerIpc(
       lastExpected,
       numberOffset: asInt(v.numberOffset ?? 0, 'إزاحة الترقيم', -10_000, 10_000),
     })
+    broadcastDataChanged()
   })
 
   ipcMain.handle('library:remove-source', (_event, rawSourceId: unknown) => {
     removeSource(getDb(), asInt(rawSourceId, 'معرّف المصدر', 1, MAX_ID))
+    broadcastDataChanged()
   })
 
   ipcMain.handle('library:remove-title', (_event, rawTitleId: unknown) => {
     removeTitle(getDb(), asInt(rawTitleId, 'معرّف العمل', 1, MAX_ID))
+    broadcastDataChanged()
   })
 
   ipcMain.handle('library:rescan', (_event, rawTitleId: unknown) => {
     const db = getDb()
     if (rawTitleId === null || rawTitleId === undefined) rescanAll(db)
     else rescanTitle(db, asInt(rawTitleId, 'معرّف العمل', 1, MAX_ID))
+    broadcastDataChanged()
   })
 
   ipcMain.handle('library:list', () => listLibrary(getDb()))
@@ -443,6 +463,12 @@ export function registerIpc(
         : await dialog.showMessageBox(messageOptions)
       if (confirm.response !== 0) return { imported: false }
       const db = getDb()
+      // نسخة أمان تلقائية للمكتبة الحالية قبل الاستبدال حتى يمكن التراجع عن استيراد خاطئ
+      const safetyDir = join(app.getPath('userData'), 'backups')
+      mkdirSync(safetyDir, { recursive: true })
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+      const safetyBackupPath = join(safetyDir, `pre-import-${stamp}.json`)
+      writeFileSync(safetyBackupPath, JSON.stringify(exportLibraryData(db), null, 1), 'utf8')
       const counts = importLibraryData(db, backup)
       try {
         rescanAll(db)
@@ -450,7 +476,7 @@ export function registerIpc(
         // ملفات مفقودة أو مجلدات غير متاحة — تبقى الحالة كما استوردت
       }
       broadcastDataChanged()
-      return { imported: true, counts }
+      return { imported: true, counts, safetyBackupPath }
     } catch (error) {
       return { imported: false, error: error instanceof Error ? error.message : String(error) }
     }

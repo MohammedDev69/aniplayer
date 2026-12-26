@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppInfo, ContinueItem, LibraryStats, MediaKind, PageId, TitleSummary } from '../../shared/types'
 import { AddTitleModal } from './components/AddTitleModal'
 import { Sidebar } from './components/Sidebar'
+import { errorMessage } from './lib/format'
 import { HomePage } from './pages/Home'
 import { LibraryPage } from './pages/Library'
 import { SettingsPage } from './pages/Settings'
@@ -32,6 +33,7 @@ export default function App() {
   const [selectedTitleId, setSelectedTitleId] = useState<number | null>(null)
   const [addModal, setAddModal] = useState<AddModalState | null>(null)
   const [rescanAllBusy, setRescanAllBusy] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
   const navigatedRef = useRef(false)
 
   const reloadLibrary = useCallback(async () => {
@@ -86,6 +88,7 @@ export default function App() {
     navigatedRef.current = true
     setPage(next)
     setSelectedTitleId(null)
+    setActionError(null)
     void window.api.setSetting('ui.lastPage', next).catch((error: unknown) => console.error(error))
   }
 
@@ -106,21 +109,23 @@ export default function App() {
   }
 
   async function handleContinue(item: ContinueItem) {
+    setActionError(null)
     try {
       if (item.kind === 'manga') await window.api.startReader(item.titleId, item.number)
       else await window.api.startPlayer(item.titleId, item.number)
     } catch (error) {
-      console.error('فشل بدء التشغيل', error)
+      setActionError(errorMessage(error))
     }
   }
 
   async function handleRescanAll() {
     setRescanAllBusy(true)
+    setActionError(null)
     try {
       await window.api.rescan(null)
       await reloadLibrary()
     } catch (error) {
-      console.error('فشل إعادة الفحص', error)
+      setActionError(errorMessage(error))
     } finally {
       setRescanAllBusy(false)
     }
@@ -163,6 +168,22 @@ export default function App() {
         </header>
         <div className="relative z-10 min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-6xl px-8 py-8">
+            {actionError && (
+              <div
+                data-testid="action-error"
+                role="alert"
+                className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-xs font-semibold text-red-300"
+              >
+                <span>{actionError}</span>
+                <button
+                  type="button"
+                  onClick={() => setActionError(null)}
+                  className="btn btn-ghost shrink-0 px-2.5 py-1 text-xs"
+                >
+                  إخفاء
+                </button>
+              </div>
+            )}
             {selectedTitleId !== null ? (
               <TitlePage
                 key={selectedTitleId}

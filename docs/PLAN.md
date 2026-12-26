@@ -10,7 +10,7 @@
 واجهة React  ──IPC (preload + contextBridge)──  Electron Main
                                                  ├─ SQLite (node:sqlite)
                                                  ├─ الماسح + محرك الأنماط
-                                                 ├─ عميل AniList (+ Jikan احتياطي)
+                                                 ├─ عميل AniList
                                                  └─ وحدة mpv (JSON IPC)
 ```
 

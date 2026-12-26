@@ -699,7 +699,7 @@ export function TitlePage({
                   type="button"
                   data-extra={extra}
                   onClick={() => void handlePlay(extra)}
-                  title={`${unitWord} ${formatNumber(extra)} — تشغيل`}
+                  title={`${unitWord} ${formatNumber(extra)} — ${detail.kind === 'manga' ? 'قراءة' : 'تشغيل'}`}
                   className="flex h-[68px] w-[82px] flex-col items-center justify-center rounded-xl border border-brand/30 bg-brand/10 transition-colors hover:border-brand/60 hover:bg-brand/20"
                 >
                   <span className="text-base font-extrabold tabular-nums">{formatNumber(extra)}</span>

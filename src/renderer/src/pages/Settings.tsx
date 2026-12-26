@@ -67,7 +67,8 @@ export function SettingsPage({ info }: { info: AppInfo | null }) {
       const res = await window.api.importBackup()
       if (res.imported) {
         setLibMessage(
-          `تم استيراد المكتبة: ${res.counts?.titles ?? 0} عمل، ${res.counts?.sources ?? 0} مصدر، ${res.counts?.progress ?? 0} سجل تقدم.`,
+          `تم استيراد المكتبة: ${res.counts?.titles ?? 0} عمل، ${res.counts?.sources ?? 0} مصدر، ${res.counts?.progress ?? 0} سجل تقدم.` +
+            (res.safetyBackupPath ? ` حُفظت نسخة أمان من مكتبتك السابقة في: ${res.safetyBackupPath}` : ''),
         )
       } else if (res.error) {
         setLibError(res.error)

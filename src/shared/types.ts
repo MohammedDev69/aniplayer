@@ -299,6 +299,12 @@ export interface PlayerState {
   paused: boolean
   volume: number
   muted: boolean
+  /** سرعة التشغيل (0.25–4) */
+  speed: number
+  /** تأخير الصوت بالثواني */
+  audioDelay: number
+  /** تأخير الترجمة بالثواني */
+  subDelay: number
   audioTracks: PlayerTrack[]
   subTracks: PlayerTrack[]
   episodes: PlayerEpisodeRef[]
@@ -328,6 +334,9 @@ export type PlayerCommand =
   | { type: 'set-auto-next'; enabled: boolean }
   | { type: 'set-auto-skip-intro'; enabled: boolean }
   | { type: 'set-marks'; introStart: number | null; introEnd: number | null }
+  | { type: 'set-speed'; speed: number }
+  | { type: 'set-audio-delay'; delay: number }
+  | { type: 'set-sub-delay'; delay: number }
 
 export type PlayerWindowAction = 'minimize' | 'close' | 'toggle-fullscreen'
 
@@ -412,6 +421,8 @@ export interface BackupImportResult {
   imported: boolean
   counts?: BackupCounts
   error?: string
+  /** مسار النسخة الاحتياطية التلقائية للمكتبة السابقة قبل الاستبدال */
+  safetyBackupPath?: string
 }
 
 // ===== IPC API =====
