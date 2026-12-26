@@ -54,6 +54,7 @@ export function PlayerApp() {
 
   const seqRef = useRef(0)
   const hideTimer = useRef<number | null>(null)
+  const toastTimerRef = useRef<number | null>(null)
   const toastShownRef = useRef<string | null>(null)
   const stateRef = useRef<PlayerState | null>(null)
 
@@ -108,19 +109,27 @@ export function PlayerApp() {
   useEffect(() => {
     return () => {
       if (hideTimer.current !== null) window.clearTimeout(hideTimer.current)
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
     }
   }, [])
 
-  // رسالة الاستكمال عند بدء التشغيل
+  // رسالة الاستكمال عند بدء التشغيل — مؤقّت مستقل كي لا تُلغيه تحديثات الحالة المستمرة
+  const resumeToastKey =
+    stateNow && stateNow.status === 'playing' && stateNow.resumedFrom !== null
+      ? `${stateNow.titleId}:${stateNow.number}:${stateNow.resumedFrom}`
+      : null
+  const resumeFrom = stateNow?.resumedFrom ?? null
   useEffect(() => {
-    if (!stateNow || stateNow.status !== 'playing' || stateNow.resumedFrom === null) return
-    const key = `${stateNow.titleId}:${stateNow.number}:${stateNow.resumedFrom}`
-    if (toastShownRef.current === key) return
-    toastShownRef.current = key
-    setToast(`تم الاستكمال من ${formatTime(stateNow.resumedFrom)}`)
-    const timer = window.setTimeout(() => setToast(null), 4000)
-    return () => window.clearTimeout(timer)
-  }, [stateNow])
+    if (!resumeToastKey || resumeFrom === null) return
+    if (toastShownRef.current === resumeToastKey) return
+    toastShownRef.current = resumeToastKey
+    setToast(`تم الاستكمال من ${formatTime(resumeFrom)}`)
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null
+      setToast(null)
+    }, 4000)
+  }, [resumeToastKey, resumeFrom])
 
   // اختصارات لوحة المفاتيح
   useEffect(() => {
@@ -386,6 +395,7 @@ export function PlayerApp() {
           (episodesOpen ? 'translate-x-0' : 'pointer-events-none translate-x-full')
         }
         aria-hidden={!episodesOpen}
+        style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
       >
         <div className="flex items-center justify-between border-b border-neutral-800 px-4 py-4">
           <div className="min-w-0">
